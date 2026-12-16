@@ -15,6 +15,8 @@ import { abrirWhatsAppSiEsCelular, enlacesWhatsApp, mensajePedido } from './lib/
 export default function App() {
   const [estado, setEstado] = useState<Estado | null>(null)
   const [falloCarga, setFalloCarga] = useState(false)
+  const [reintentando, setReintentando] = useState(false)
+  const [reintentos, setReintentos] = useState(0)
   const [vencido, setVencido] = useState(false)
   const [resumen, setResumen] = useState<Resumen | null>(null)
   const [avisoAbierto, setAvisoAbierto] = useState(false)
@@ -42,6 +44,14 @@ export default function App() {
     const id = window.setInterval(cargar, 60_000)
     return () => window.clearInterval(id)
   }, [cargar])
+
+  /** Botón "Reintentar": muestra que está trabajando, así se nota aunque el fallo persista. */
+  const reintentar = async () => {
+    setReintentando(true)
+    await Promise.all([cargar(), new Promise((r) => window.setTimeout(r, 700))])
+    setReintentos((n) => n + 1)
+    setReintentando(false)
+  }
 
   const alVencer = useCallback(() => setVencido(true), [])
 
@@ -77,7 +87,7 @@ export default function App() {
         <GaleriaProducto />
 
         {!estado && !falloCarga && <FormularioCargando />}
-        {falloCarga && !estado && <ErrorCarga onReintentar={cargar} />}
+        {falloCarga && !estado && <ErrorCarga onReintentar={reintentar} reintentando={reintentando} reintentos={reintentos} />}
         {estado && resumen && (
           <Confirmacion
             resumen={resumen}

@@ -127,17 +127,33 @@ export function Cerrado({ onVerMensaje }: { onVerMensaje: () => void }) {
   )
 }
 
-export function ErrorCarga({ onReintentar }: { onReintentar: () => void }) {
+export function ErrorCarga({
+  onReintentar,
+  reintentando = false,
+  reintentos = 0,
+}: {
+  onReintentar: () => void
+  reintentando?: boolean
+  /** Veces que el cliente ya tocó "Reintentar" sin éxito. */
+  reintentos?: number
+}) {
   return (
     <section className="mx-auto max-w-5xl px-4 py-10">
-      <div className="mx-auto max-w-xl rounded-3xl border-2 border-apoyo-2 p-6 text-center">
-        <p className="text-arena">No pudimos cargar la información. Intenta de nuevo en un momento.</p>
+      <div className="mx-auto max-w-xl rounded-3xl border-2 border-apoyo-2 p-6 text-center" aria-live="polite">
+        <p className="text-arena">
+          {reintentando
+            ? 'Intentando de nuevo…'
+            : reintentos > 0
+              ? 'Seguimos sin poder cargar la información. Intenta en unos minutos.'
+              : 'No pudimos cargar la información. Intenta de nuevo en un momento.'}
+        </p>
         <button
           type="button"
           onClick={onReintentar}
-          className="mt-4 min-h-11 rounded-full bg-impacto px-6 font-semibold text-fondo"
+          disabled={reintentando}
+          className="mt-4 min-h-11 rounded-full bg-impacto px-6 font-semibold text-fondo disabled:opacity-60"
         >
-          Reintentar
+          {reintentando ? 'Reintentando…' : 'Reintentar'}
         </button>
       </div>
     </section>
