@@ -89,7 +89,7 @@ assets/       Logo y recursos de marca
 - El cupo cuenta platos por defecto; límite y modo parametrizables.
 - Tres salsas (Tradicional, Dulce, Picante), parametrizables con descripción; el cliente
   elige salsa por plato.
-- El pago se confirma por WhatsApp. La web no muestra ni recibe datos de pago.
+- El pago se confirma por WhatsApp. La web muestra el QR de Bre-B (`web/public/qr-breb.png`, ver `openspec/changes/add-pago-qr-breb/`) pero no recibe ni guarda datos ni comprobantes de pago.
 - Automatización de WhatsApp: Fase 2, fuera de alcance.
 
 ## Datos de referencia (del flyer, no definitivos)
