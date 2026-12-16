@@ -1,30 +1,9 @@
 import { useState } from 'react'
 import { formatoEntrega, formatoPesos } from '../lib/formato'
 import type { Resumen } from '../lib/tipos'
+import { PagoBreb } from './PagoQr'
+import type { Estado } from '../lib/tipos'
 import { copiarTexto, enlacesWhatsApp, esCelular, mensajePedido } from '../lib/whatsapp'
-
-/** QR de Bre-B: imagen que da el banco, en web/public/qr-breb.png. Si no existe, no se muestra. */
-function PagoBreb({ total }: { total: number }) {
-  const [sinImagen, setSinImagen] = useState(false)
-  if (sinImagen) return null
-  return (
-    <div className="mt-5 rounded-2xl bg-white p-4 text-center">
-      <p className="font-semibold">Paga con Bre-B</p>
-      <p className="mt-1 text-sm text-apoyo-2">
-        Escanea el QR desde la app de tu banco, paga <strong>{formatoPesos(total)}</strong> y envía el
-        comprobante por WhatsApp.
-      </p>
-      <img
-        src="/qr-breb.png"
-        alt="Código QR para pagar con Bre-B"
-        className="mx-auto mt-3 w-full max-w-[220px]"
-        width={220}
-        height={220}
-        onError={() => setSinImagen(true)}
-      />
-    </div>
-  )
-}
 
 const claseBotonVerde =
   'flex min-h-14 w-full items-center justify-center rounded-full bg-whatsapp px-6 text-lg font-bold text-fondo transition hover:brightness-105'
@@ -33,13 +12,14 @@ const claseBotonBorde =
 
 export function Confirmacion({
   resumen,
-  whatsappNumero,
+  estado,
   onNuevo,
 }: {
   resumen: Resumen
-  whatsappNumero: string
+  estado: Estado
   onNuevo: () => void
 }) {
+  const whatsappNumero = estado.whatsappNumero
   const mensaje = mensajePedido(resumen)
   const enlaces = enlacesWhatsApp(whatsappNumero, mensaje)
   const [celular] = useState(esCelular)
@@ -79,7 +59,7 @@ export function Confirmacion({
           </div>
         </dl>
 
-        <PagoBreb total={resumen.total} />
+        <PagoBreb estado={estado} total={resumen.total} numero={resumen.numero} />
 
         {celular ? (
           <a href={enlaces.universal} className={`mt-6 ${claseBotonVerde}`}>

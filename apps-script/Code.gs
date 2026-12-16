@@ -3,10 +3,11 @@
  *
  * Copyright (c) 2026 Oscar Vergara. Todos los derechos reservados. Ver LICENSE.
  *
- * Versión: 1.5.0 (2026-12-15). Al publicar, escribir la misma versión en la descripción
+ * Versión: 1.6.0 (2026-12-15). Al publicar, escribir la misma versión en la descripción
  * de "Nueva versión" y subir VERSION abajo. La web la puede ver en el GET (campo version).
  *
  * Historial:
+ *   1.6.0  2026-12-15  Config qr_tipo (Fijo/Dinámico) y qr_url para el QR de pago Bre-B (campos qr_tipo y qr_url en el GET).
  *   1.5.0  2026-12-15  Config descripcion_producto: texto de la portada editable desde la hoja (campo descripcion_producto en el GET).
  *   1.4.0  2026-12-15  configurarCostos(): pestañas Costos_* (insumos, gastos, resumen con parámetros); no se exponen en el GET.
  *   1.3.1  2026-11-15  Emojis del mensaje de salida: ENLACE_EN_CAMINO y api.whatsapp.com (no wa.me).
@@ -33,7 +34,7 @@
 // ---------------------------------------------------------------------------
 
 // Versión del script (ver historial arriba). Se devuelve en el GET para saber qué hay publicado.
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 
 var ZONA_HORARIA = 'America/Bogota';
 
@@ -98,7 +99,8 @@ var CLAVES_CONFIG = [
   ['precio_plato', 30000], ['pedidos_abiertos', 'NO'], ['whatsapp_numero', ''],
   ['instagram_url', ''], ['facebook_url', ''], ['tiktok_url', ''],
   ['mensaje_en_camino', MENSAJE_EN_CAMINO],
-  ['descripcion_producto', DESCRIPCION_PRODUCTO]
+  ['descripcion_producto', DESCRIPCION_PRODUCTO],
+  ['qr_tipo', 'Fijo'], ['qr_url', '']
 ];
 
 // Valores por defecto si una clave de "Config" falta o está vacía.
@@ -116,7 +118,9 @@ var CONFIG_DEFECTO = {
   instagram_url: '',
   facebook_url: '',
   tiktok_url: '',
-  descripcion_producto: DESCRIPCION_PRODUCTO
+  descripcion_producto: DESCRIPCION_PRODUCTO,
+  qr_tipo: 'Fijo',
+  qr_url: ''
 };
 
 var LIMITES = {
@@ -196,6 +200,8 @@ function construirEstado_() {
     max_por_pedido: ctx.config.max_por_pedido,
     precio_plato: ctx.config.precio_plato,
     descripcion_producto: ctx.config.descripcion_producto,
+    qr_tipo: ctx.config.qr_tipo,
+    qr_url: ctx.config.qr_url,
     fecha_cierre: isoONulo_(ctx.config.fecha_cierre),
     fecha_entrega: textoFecha_(ctx.config.fecha_entrega),
     hora_entrega: ctx.config.hora_entrega,
@@ -678,7 +684,9 @@ function leerConfig_(libro) {
     facebook_url: urlSegura_(valor('facebook_url')),
     tiktok_url: urlSegura_(valor('tiktok_url')),
     descripcion_producto: limpiarTexto_(valor('descripcion_producto')).substring(0, LIMITES.DESCRIPCION_PRODUCTO) ||
-      DESCRIPCION_PRODUCTO
+      DESCRIPCION_PRODUCTO,
+    qr_tipo: normalizar_(valor('qr_tipo')) === 'dinamico' ? 'dinamico' : 'fijo',
+    qr_url: urlSegura_(valor('qr_url'))
   };
 }
 
@@ -846,6 +854,15 @@ function configurarHoja() {
     var filaIni = cfg.getLastRow() + 1;
     cfg.getRange(filaIni, 2, nuevas.length, 1).setNumberFormat('@');
     cfg.getRange(filaIni, 1, nuevas.length, 2).setValues(nuevas);
+  }
+
+  // qr_tipo: lista desplegable (Fijo / Dinámico).
+  var claves = cfg.getLastRow() >= 2 ? cfg.getRange(2, 1, cfg.getLastRow() - 1, 1).getValues() : [];
+  for (var k = 0; k < claves.length; k++) {
+    if (String(claves[k][0]).trim().toLowerCase() === 'qr_tipo') {
+      cfg.getRange(k + 2, 2).setDataValidation(SpreadsheetApp.newDataValidation()
+        .requireValueInList(['Fijo', 'Dinámico'], true).setAllowInvalid(false).build());
+    }
   }
 
   if (!libro.getSheetByName(HOJAS.SALSAS)) {

@@ -53,6 +53,8 @@ function estadoLocal(): Estado {
     horaEntrega: jornada.horaEntrega || null,
     precioPlato: jornada.precioPlato,
     descripcionProducto: jornada.producto,
+    qrTipo: jornada.qr.tipo,
+    qrUrl: jornada.qr.url,
     maxPorPedido: jornada.maxPorPedido,
     salsas: jornada.salsas,
     municipios: jornada.municipios,
@@ -97,6 +99,9 @@ type EstadoApi = {
   precio_plato: number
   /** Opcional: versiones anteriores del script no la envían. */
   descripcion_producto?: string
+  /** Opcionales: versiones anteriores del script no las envían. */
+  qr_tipo?: 'fijo' | 'dinamico'
+  qr_url?: string
   fecha_cierre: string | null
   fecha_entrega: string | null
   /** Opcional: versiones anteriores del script no la envían. */
@@ -132,6 +137,8 @@ async function estadoRemoto(): Promise<Estado> {
     horaEntrega: d.hora_entrega || jornada.horaEntrega || null,
     precioPlato: d.precio_plato,
     descripcionProducto: d.descripcion_producto?.trim() || jornada.producto,
+    qrTipo: d.qr_tipo === 'dinamico' ? 'dinamico' : 'fijo',
+    qrUrl: d.qr_url?.trim() || '',
     maxPorPedido: d.max_por_pedido,
     salsas: d.salsas,
     municipios: d.municipios,

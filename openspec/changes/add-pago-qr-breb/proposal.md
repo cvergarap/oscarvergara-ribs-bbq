@@ -1,23 +1,31 @@
-# Propuesta: QR de Bre-B al registrar el pedido
+# Propuesta: QR de Bre-B al registrar el pedido (fijo o dinámico) y página /pago
 
 ## Por qué
-El pago se coordina por WhatsApp. Mostrar el QR de Bre-B (sistema de pagos inmediatos de
-Colombia) en la pantalla "¡Pedido registrado!" evita idas y vueltas: el cliente paga de una vez.
+El pago se coordina por WhatsApp. Mostrar el QR de Bre-B (pagos inmediatos de Colombia) al
+registrar el pedido evita idas y vueltas. Además hace falta una página solo con el QR cuyo
+enlace se pueda mandar en los mensajes de WhatsApp.
 
 ## Qué cambia
-- La confirmación muestra el bloque "Paga con Bre-B": QR, total a pagar e indicación de enviar
-  el comprobante por WhatsApp.
-- El QR es la imagen que entrega el banco del negocio, guardada en `web/public/qr-breb.png`.
-  Si el archivo no existe, el bloque no se muestra (la web sigue funcionando como antes).
+- **Dos claves nuevas en Config:** `qr_tipo` (`Fijo` o `Dinámico`, lista desplegable) y `qr_url`.
+  - **Fijo:** imagen del QR. Si `qr_url` está vacío se usa `web/public/qr-breb.svg` (el QR del
+    banco regenerado en SVG, nítido); si trae un enlace https, se muestra esa imagen.
+  - **Dinámico:** la web genera el QR en el navegador con el texto de `qr_url` (enlace de pago
+    o código), reemplazando `{total}` y `{numero}` por los del pedido.
+- **Confirmación del pedido:** bloque "Paga con Bre-B" con el QR, el total y la indicación de
+  enviar el comprobante por WhatsApp; enlace "Ver el QR en una página aparte".
+- **Página `/pago`:** solo el QR, con `?total=38000&n=12` opcionales (valor y N.º de pedido) y
+  botón "Enviar comprobante" por WhatsApp. No indexable (`noindex`).
 - Se actualiza la regla de CLAUDE.md "la web no muestra datos de pago": ahora muestra el QR
   (público por naturaleza); sigue sin recibir ni guardar datos de pago ni comprobantes.
-
-## Fuera de alcance
-- Adjuntar el QR en el enlace de WhatsApp: los enlaces `wa.me`/`api.whatsapp.com` solo llevan
-  texto, no imágenes.
-- Confirmación automática del pago (Fase 2).
+- Script 1.6.0 (GET con `qr_tipo` y `qr_url`); `configurarHoja()` agrega las claves.
 
 ## Decisiones
-- Imagen en el repositorio (no en Config): simple y sin dependencias; cambiar el QR exige
-  reemplazar el archivo y publicar. Un QR estático no trae el monto: se muestra el total aparte.
-- Pendiente del dueño: entregar el PNG del QR del banco.
+- QR fijo en SVG: el PDF del banco traía el QR en baja resolución. Se decodificó su contenido
+  y se regeneró como SVG; el SVG se verificó decodificándolo y da exactamente el mismo texto.
+- Un QR estático no trae el monto: la pantalla muestra el total aparte.
+- Dinámico = generado en el navegador (librería `qrcode`, cargada solo cuando se necesita).
+- Si no hay QR utilizable, el bloque no se muestra y la web sigue funcionando.
+
+## Fuera de alcance
+- Adjuntar la imagen en el enlace de WhatsApp (solo admite texto): se manda el enlace `/pago`.
+- Confirmación automática del pago (Fase 2).
