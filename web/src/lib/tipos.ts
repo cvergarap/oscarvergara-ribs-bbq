@@ -22,6 +22,12 @@ export type Estado = {
   /** HH:mm (24 h) */
   horaEntrega: string | null
   precioPlato: number
+  /** Texto bajo el título de la portada (Config: descripcion_producto). */
+  descripcionProducto: string
+  /** Fijo = imagen del QR; dinámico = QR generado desde qrUrl con {total} y {numero}. */
+  qrTipo: 'fijo' | 'dinamico'
+  /** Fijo: enlace https a la imagen (vacío = /qr-breb.svg). Dinámico: texto o enlace del QR. */
+  qrUrl: string
   maxPorPedido: number
   salsas: Salsa[]
   municipios: string[]
