@@ -3,10 +3,11 @@
  *
  * Copyright (c) 2026 Oscar Vergara. Todos los derechos reservados. Ver LICENSE.
  *
- * Versión: 1.6.0 (2026-12-15). Al publicar, escribir la misma versión en la descripción
+ * Versión: 1.7.0 (2026-12-16). Al publicar, escribir la misma versión en la descripción
  * de "Nueva versión" y subir VERSION abajo. La web la puede ver en el GET (campo version).
  *
  * Historial:
+ *   1.7.0  2026-12-16  Bebidas: pestaña Bebidas, columna Bebidas en Pedidos (máx. una por plato) y campo bebidas en el GET.
  *   1.6.0  2026-12-15  Config qr_tipo (Fijo/Dinámico) y qr_url para el QR de pago Bre-B (campos qr_tipo y qr_url en el GET).
  *   1.5.0  2026-12-15  Config descripcion_producto: texto de la portada editable desde la hoja (campo descripcion_producto en el GET).
  *   1.4.0  2026-12-15  configurarCostos(): pestañas Costos_* (insumos, gastos, resumen con parámetros); no se exponen en el GET.
@@ -34,7 +35,7 @@
 // ---------------------------------------------------------------------------
 
 // Versión del script (ver historial arriba). Se devuelve en el GET para saber qué hay publicado.
-var VERSION = '1.6.0';
+var VERSION = '1.7.0';
 
 var ZONA_HORARIA = 'America/Bogota';
 
@@ -43,7 +44,8 @@ var HOJAS = {
   CONFIG: 'Config',
   SALSAS: 'Salsas',
   MUNICIPIOS: 'Municipios',
-  INTERESADOS: 'Interesados'
+  INTERESADOS: 'Interesados',
+  BEBIDAS: 'Bebidas'
 };
 
 // Pestañas de costos (solo del dueño). Ningún endpoint las lee: no están en HOJAS a propósito.
@@ -70,7 +72,8 @@ var COL = {
   PANTALLAZO: '¿Envió pantallazo?',
   FECHA: 'Fecha del pedido',
   ACEPTA_PUBLICIDAD: '¿Acepta publicidad?',
-  MENSAJE_SALIDA: 'Mensaje de salida'
+  MENSAJE_SALIDA: 'Mensaje de salida',
+  BEBIDAS: 'Bebidas'
 };
 
 var COLUMNAS_PEDIDOS = [
@@ -79,7 +82,7 @@ var COLUMNAS_PEDIDOS = [
 ];
 
 // Columnas que se usan si existen, sin romper hojas que aún no las tienen.
-var COLUMNAS_OPCIONALES = [COL.ACEPTA_PUBLICIDAD, COL.MENSAJE_SALIDA];
+var COLUMNAS_OPCIONALES = [COL.ACEPTA_PUBLICIDAD, COL.MENSAJE_SALIDA, COL.BEBIDAS];
 
 // Texto por defecto del WhatsApp de salida. Se cambia en Config (mensaje_en_camino) con
 // {nombre} (primer nombre), {numero} (N.º del pedido) y {platos} ("2 platos").
@@ -206,6 +209,7 @@ function construirEstado_() {
     fecha_entrega: textoFecha_(ctx.config.fecha_entrega),
     hora_entrega: ctx.config.hora_entrega,
     salsas: ctx.salsas,
+    bebidas: ctx.bebidas,
     municipios: ctx.municipios.map(function (m) { return m.nombre; }),
     whatsapp_numero: ctx.config.whatsapp_numero,
     redes: redes_(ctx.config),
@@ -228,6 +232,7 @@ function cargarContexto_() {
   var config = leerConfig_(libro);
   var salsas = leerLista_(libro, HOJAS.SALSAS, 'Activa', ['Nombre', 'Descripción']);
   var municipios = leerLista_(libro, HOJAS.MUNICIPIOS, 'Activo', ['Nombre']);
+  var bebidas = leerLista_(libro, HOJAS.BEBIDAS, 'Activa', ['Nombre']).map(function (b) { return b.nombre; });
   var hoja = obtenerHojaPedidos_(libro);
   var uso = calcularUso_(hoja, config);
 
@@ -249,6 +254,7 @@ function cargarContexto_() {
       return { nombre: s.nombre, descripcion: s['descripción'] || '' };
     }),
     municipios: municipios,
+    bebidas: bebidas,
     restantes: restantes,
     abierto: motivo === null,
     motivoCierre: motivo
@@ -337,6 +343,7 @@ function registrarPedido_(datos) {
     resumen: {
       cantidad: v.cantidad,
       salsas: v.salsasTexto,
+      bebidas: v.bebidasTexto,
       municipio: v.municipio,
       total: v.cantidad * ctx.config.precio_plato,
       fecha_entrega: textoFecha_(ctx.config.fecha_entrega)
@@ -356,6 +363,7 @@ function valoresPedido_(v, numero, estadoPago) {
   valores[COL.MUNICIPIO] = v.municipio;
   valores[COL.CANTIDAD] = v.cantidad;
   valores[COL.SALSAS] = v.salsasTexto;
+  valores[COL.BEBIDAS] = v.bebidasTexto;
   valores[COL.ESTADO_PAGO] = estadoPago;
   valores[COL.PANTALLAZO] = 'No';
   valores[COL.FECHA] = new Date();
@@ -433,6 +441,9 @@ function validarPedido_(d, ctx) {
   var salsasRes = validarSalsas_(d.salsas, ctx);
   if (salsasRes.error) errores.salsas = salsasRes.error;
 
+  var bebidasRes = salsasRes.error ? { texto: '' } : validarBebidas_(d.bebidas, ctx, salsasRes.cantidad);
+  if (bebidasRes.error) errores.bebidas = bebidasRes.error;
+
   if (d.acepta_datos !== true) {
     errores.acepta_datos = 'Debes aceptar el tratamiento de datos.';
   }
@@ -446,6 +457,7 @@ function validarPedido_(d, ctx) {
     municipio: municipio,
     cantidad: salsasRes.cantidad,
     salsasTexto: salsasRes.texto,
+    bebidasTexto: bebidasRes.texto,
     aceptaPublicidad: d.acepta_publicidad === true
   };
 }
@@ -477,6 +489,32 @@ function validarSalsas_(salsas, ctx) {
     return { error: 'La cantidad de platos debe estar entre 1 y ' + ctx.config.max_por_pedido + '.' };
   }
   return { cantidad: total, texto: partes.join(', ') };
+}
+
+/**
+ * bebidas: { "Coca-Cola Zero": 1 }. Opcional. Máximo una por plato (se pueden combinar).
+ * Devuelve { texto } o { error }.
+ */
+function validarBebidas_(bebidas, ctx, platos) {
+  if (bebidas == null) return { texto: '' };
+  if (typeof bebidas !== 'object' || Array.isArray(bebidas)) return { error: 'Bebida no disponible.' };
+  var claves = Object.keys(bebidas);
+  if (claves.length > ctx.bebidas.length) return { error: 'Bebida no disponible.' };
+  var total = 0;
+  var partes = [];
+  for (var i = 0; i < claves.length; i++) {
+    var n = Number(bebidas[claves[i]]);
+    if (!isFinite(n) || n < 0 || Math.floor(n) !== n) return { error: 'Cantidad de bebida inválida.' };
+    if (n === 0) continue;
+    var nombre = buscarNombre_(ctx.bebidas, claves[i]);
+    if (!nombre) return { error: 'Bebida no disponible: ' + limpiarTexto_(claves[i]).slice(0, 30) };
+    total += n;
+    partes.push(nombre + ' x' + n);
+  }
+  if (total > platos) {
+    return { error: 'Puedes elegir máximo ' + platos + (platos === 1 ? ' bebida' : ' bebidas') + ' (una por plato).' };
+  }
+  return { texto: partes.join(', ') };
 }
 
 function siguienteNumero_(hoja) {
@@ -874,6 +912,16 @@ function configurarHoja() {
       ['Picante', '', 'SI']
     ]);
     sal.setFrozenRows(1);
+  }
+
+  if (!libro.getSheetByName(HOJAS.BEBIDAS)) {
+    var beb = libro.insertSheet(HOJAS.BEBIDAS);
+    beb.getRange(1, 1, 3, 2).setValues([
+      ['Nombre', 'Activa'],
+      ['Coca-Cola Zero', 'SI'],
+      ['Coca-Cola Tradicional', 'SI']
+    ]);
+    beb.setFrozenRows(1);
   }
 
   if (!libro.getSheetByName(HOJAS.MUNICIPIOS)) {

@@ -41,6 +41,7 @@ export function Formulario({ estado, onConfirmado, onAgotado, onAvisoDatos, onRe
   const [direccion, setDireccion] = useState('')
   const [municipio, setMunicipio] = useState('')
   const [salsas, setSalsas] = useState<Record<string, number>>({})
+  const [bebidas, setBebidas] = useState<Record<string, number>>({})
   const [aceptaDatos, setAceptaDatos] = useState(false)
   const [aceptaPublicidad, setAceptaPublicidad] = useState(false)
   const [sitioWeb, setSitioWeb] = useState('')
@@ -51,7 +52,8 @@ export function Formulario({ estado, onConfirmado, onAgotado, onAvisoDatos, onRe
 
   const total = totalPlatos(salsas)
   const maximo = maximoPermitido(estado)
-  const pedido = { nombre, telefono, direccion, municipio, salsas, aceptaDatos, aceptaPublicidad, sitioWeb }
+  const totalBebidas = totalPlatos(bebidas)
+  const pedido = { nombre, telefono, direccion, municipio, salsas, bebidas, aceptaDatos, aceptaPublicidad, sitioWeb }
 
   // Tras el primer intento, los errores se actualizan mientras el cliente corrige.
   const revalidar = (cambios: Partial<typeof pedido>) => {
@@ -64,7 +66,27 @@ export function Formulario({ estado, onConfirmado, onAgotado, onAvisoDatos, onRe
     if (delta > 0 && total >= maximo) return
     const siguiente = { ...salsas, [nombreSalsa]: nuevo }
     setSalsas(siguiente)
-    revalidar({ salsas: siguiente })
+    // Una bebida por plato como máximo: si se quitan platos, se recortan las bebidas sobrantes.
+    let bebidasNuevas = bebidas
+    let sobran = totalBebidas - totalPlatos(siguiente)
+    if (sobran > 0) {
+      bebidasNuevas = { ...bebidas }
+      for (const nombreBebida of Object.keys(bebidasNuevas).reverse()) {
+        const quitar = Math.min(sobran, bebidasNuevas[nombreBebida])
+        bebidasNuevas[nombreBebida] -= quitar
+        sobran -= quitar
+      }
+      setBebidas(bebidasNuevas)
+    }
+    revalidar({ salsas: siguiente, bebidas: bebidasNuevas })
+  }
+
+  const cambiarBebida = (nombreBebida: string, delta: number) => {
+    const nuevo = Math.max(0, (bebidas[nombreBebida] ?? 0) + delta)
+    if (delta > 0 && totalBebidas >= total) return
+    const siguiente = { ...bebidas, [nombreBebida]: nuevo }
+    setBebidas(siguiente)
+    revalidar({ bebidas: siguiente })
   }
 
   const enviar = async (e: FormEvent) => {
@@ -258,6 +280,54 @@ export function Formulario({ estado, onConfirmado, onAgotado, onAvisoDatos, onRe
               </p>
             )}
           </fieldset>
+
+          {estado.bebidas.length > 0 && (
+            <fieldset aria-describedby={describe('bebidas')}>
+              <legend className="font-semibold">¿Quieres bebida?</legend>
+              <p className="text-sm text-apoyo-2" aria-live="polite">
+                {total === 0
+                  ? 'Primero elige tus platos: tienes una bebida por plato, incluida en el precio.'
+                  : `Una por plato, incluida en el precio. Llevas ${totalBebidas} de ${total}.`}
+              </p>
+              <ul className="mt-3 flex flex-wrap gap-2" id="campo-bebidas" tabIndex={-1}>
+                {estado.bebidas.map((b) => {
+                  const n = bebidas[b] ?? 0
+                  return (
+                    <li
+                      key={b}
+                      className={`flex items-center gap-1 rounded-full border-2 bg-white py-1 pr-1 pl-4 ${n > 0 ? 'border-impacto' : 'border-apoyo-3'}`}
+                    >
+                      <span className="font-semibold">{b}</span>
+                      <button
+                        type="button"
+                        onClick={() => cambiarBebida(b, -1)}
+                        disabled={n === 0}
+                        aria-label={`Quitar una ${b}`}
+                        className="size-9 rounded-full bg-apoyo-3 text-xl font-bold disabled:opacity-40"
+                      >
+                        −
+                      </button>
+                      <output className="w-6 text-center text-lg font-bold tabular-nums">{n}</output>
+                      <button
+                        type="button"
+                        onClick={() => cambiarBebida(b, 1)}
+                        disabled={totalBebidas >= total}
+                        aria-label={`Agregar una ${b}`}
+                        className="size-9 rounded-full bg-impacto text-xl font-bold disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {errores.bebidas && (
+                <p id="campo-bebidas-error" className="mt-2 text-sm font-semibold text-error" role="alert">
+                  {errores.bebidas}
+                </p>
+              )}
+            </fieldset>
+          )}
 
           <div className="flex items-baseline justify-between rounded-2xl bg-fondo px-5 py-4 text-claro">
             <span>

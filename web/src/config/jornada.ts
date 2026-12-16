@@ -19,6 +19,8 @@ export const jornada = {
   producto: 'Costillas BBQ de 570 g aprox. + 120 g de papas a la francesa rizadas',
   /** QR de pago Bre-B. En modo completo vienen de Config (qr_tipo, qr_url). */
   qr: { tipo: 'fijo' as 'fijo' | 'dinamico', url: '' },
+  /** Bebidas (una por plato como máximo). Vacío = no se ofrecen. En modo completo vienen de la pestaña Bebidas. */
+  bebidas: ['Coca-Cola Zero', 'Coca-Cola Tradicional'] as string[],
   salsas: [
     { nombre: 'Tradicional', descripcion: 'Nuestra BBQ clásica, ahumada y equilibrada.' },
     { nombre: 'Dulce', descripcion: 'BBQ con un toque dulce, ideal para toda la familia.' },
