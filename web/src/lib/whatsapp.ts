@@ -12,6 +12,7 @@ export function mensajePedido(r: Resumen): string {
     `• Celular: ${r.telefono}`,
     `• Dirección: ${r.direccion}, ${r.municipio}`,
     `• Platos: ${r.cantidad} (${r.salsasTexto})`,
+    ...(r.bebidasTexto ? [`• Bebidas: ${r.bebidasTexto}`] : []),
     `• Total: ${formatoPesos(r.total)}`,
   ]
   if (r.fechaEntrega) lineas.push(`• Entrega: ${formatoEntrega(r.fechaEntrega, r.horaEntrega)}`)
