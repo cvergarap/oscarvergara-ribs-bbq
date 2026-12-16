@@ -56,6 +56,11 @@ export function validarPedido(p: Pedido, estado: Estado): Errores {
   if (total < 1) errores.salsas = 'Elige al menos un plato.'
   else if (total > maximo) errores.salsas = `Puedes pedir máximo ${maximo} platos.`
 
+  const bebidas = totalPlatos(p.bebidas)
+  if (bebidas > Math.max(total, 0)) {
+    errores.bebidas = `Puedes elegir máximo ${total} ${total === 1 ? 'bebida' : 'bebidas'} (una por plato).`
+  }
+
   if (!p.aceptaDatos) errores.aceptaDatos = 'Debes aceptar el tratamiento de datos.'
 
   return errores

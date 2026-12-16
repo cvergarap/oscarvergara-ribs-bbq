@@ -43,6 +43,12 @@ export function Confirmacion({
               {resumen.cantidad} ({resumen.salsasTexto})
             </dd>
           </div>
+          {resumen.bebidasTexto && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-apoyo-2">Bebidas</dt>
+              <dd className="text-right font-semibold">{resumen.bebidasTexto}</dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4">
             <dt className="text-apoyo-2">Entrega en</dt>
             <dd className="text-right font-semibold">{resumen.municipio}</dd>

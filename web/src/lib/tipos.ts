@@ -30,6 +30,8 @@ export type Estado = {
   qrUrl: string
   maxPorPedido: number
   salsas: Salsa[]
+  /** Nombres de las bebidas disponibles; vacío = no se ofrecen. */
+  bebidas: string[]
   municipios: string[]
   whatsappNumero: string
   redes: Redes
@@ -46,6 +48,7 @@ export type CampoPedido =
   | 'direccion'
   | 'municipio'
   | 'salsas'
+  | 'bebidas'
   | 'aceptaDatos'
 
 export type Pedido = {
@@ -55,6 +58,8 @@ export type Pedido = {
   municipio: string
   /** { Tradicional: 2, Picante: 1 } */
   salsas: Record<string, number>
+  /** { 'Coca-Cola Zero': 1 }. Máximo una por plato; opcional. */
+  bebidas: Record<string, number>
   aceptaDatos: boolean
   /** Opcional: autoriza avisos de aperturas y promociones (Ley 1581). */
   aceptaPublicidad: boolean
@@ -70,6 +75,8 @@ export type Resumen = {
   municipio: string
   cantidad: number
   salsasTexto: string
+  /** Vacío si no pidió bebidas. */
+  bebidasTexto: string
   total: number
   fechaEntrega: string | null
   horaEntrega: string | null

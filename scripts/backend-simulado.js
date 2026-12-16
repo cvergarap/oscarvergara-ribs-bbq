@@ -60,6 +60,7 @@ function estado() {
     fecha_entrega: '2026-11-21',
     hora_entrega: '14:00',
     salsas,
+    bebidas: ['Coca-Cola Zero', 'Coca-Cola Tradicional'],
     municipios: ['Pereira', 'Dosquebradas'],
     whatsapp_numero: '573218115143',
     redes: { instagram: '', facebook: '', tiktok: '' },
@@ -79,6 +80,8 @@ function registrarPedido(d) {
   }
   if (String(d.direccion || '').trim().length < 5) errores.direccion = 'Escribe la dirección de entrega.'
   if (cantidad < 1 || cantidad > 5) errores.salsas = 'La cantidad de platos debe estar entre 1 y 5.'
+  const bebidasPedidas = Object.values(d.bebidas || {}).reduce((s, n) => s + (Number(n) || 0), 0)
+  if (bebidasPedidas > cantidad) errores.bebidas = 'Puedes elegir máximo ' + cantidad + ' bebidas (una por plato).'
   if (d.acepta_datos !== true) errores.acepta_datos = 'Debes aceptar el tratamiento de datos.'
   if (Object.keys(errores).length) return { ok: false, codigo: 'DATOS_INVALIDOS', mensaje: 'Revisa los datos del formulario.', errores }
 
@@ -95,7 +98,7 @@ function registrarPedido(d) {
   return {
     ok: true,
     numero,
-    resumen: { cantidad, salsas: texto, municipio: d.municipio, total: cantidad * 30000, fecha_entrega: e.fecha_entrega },
+    resumen: { cantidad, salsas: texto, bebidas: Object.entries(d.bebidas || {}).filter(([, n]) => n > 0).map(([s, n]) => `${s} x${n}`).join(', '), municipio: d.municipio, total: cantidad * 30000, fecha_entrega: e.fecha_entrega },
   }
 }
 

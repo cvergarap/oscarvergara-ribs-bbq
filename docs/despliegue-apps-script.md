@@ -39,6 +39,10 @@ Pestaña **Config** (las fechas en texto, hora de Colombia):
 | whatsapp_numero | 57XXXXXXXXXX | Sin `+`, sin espacios |
 | mensaje_en_camino | ¡Hola {nombre}! … tu pedido #{numero} ({platos}) ya va en camino… | Texto del WhatsApp de salida. `{nombre}` = primer nombre, `{numero}` = N.º, `{platos}` = "2 platos" |
 
+Pestaña **Bebidas** (Nombre, Activa): las bebidas que incluye cada plato (una por plato como
+máximo; `configurarHoja` la crea con Coca-Cola Zero y Coca-Cola Tradicional). Si queda vacía,
+el formulario no ofrece bebidas. En "Pedidos" se guarda en la columna **Bebidas**.
+
 Pestaña **Salsas**: escribir la descripción de cada una. Pestaña **Municipios**: un
 municipio por fila con Activo = `SI`. Sin municipios o sin salsas activas, el script no
 acepta pedidos.
