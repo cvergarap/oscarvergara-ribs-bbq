@@ -3,6 +3,13 @@
 El frontend vive en la carpeta [`web/`](../web) de este repositorio (React + Vite +
 Tailwind). Lovable está en pausa; si se retoma, ver [lovable-prompt.md](lovable-prompt.md).
 
+> **Nota (2026-12): `web/wrangler.jsonc`.** El repositorio incluye la configuración de
+> Cloudflare *Workers* con sitio estático (carpeta `dist`, rutas de la app como `/compartir`
+> y `/pago` atendidas por `index.html`). La usa Workers Builds: Path `/web`, Build
+> `npm run build`, Deploy `npx wrangler deploy`. El nombre debe coincidir con el del
+> proyecto en el panel de Cloudflare. **No borrarlo ni dejarlo sin subir a `main`:** sin él,
+> el build de Cloudflare no sabe qué publicar. Si el proyecto vuelve a ser *Pages*, no se usa.
+
 Precondiciones:
 - Cuenta de Cloudflare (lista).
 - Cambios de `web/` subidos a `main` en GitHub.
