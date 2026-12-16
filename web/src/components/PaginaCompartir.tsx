@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { obtenerEstado } from '../lib/fuenteDatos'
 
 /** Enlace que lleva el QR: la landing del mismo dominio, marcada para distinguir estas visitas. */
@@ -12,6 +12,12 @@ export function PaginaCompartir() {
   const [qr, setQr] = useState<string | null>(null)
   const [salsas, setSalsas] = useState<string[]>([])
   const [copiado, setCopiado] = useState(false)
+  const [listo, setListo] = useState(false)
+  const [imagenCopiada, setImagenCopiada] = useState(false)
+  const afiche = useRef<HTMLElement>(null)
+  // Imagen del afiche, generada de antemano: navigator.share exige que se llame justo al tocar
+  // el botón, sin esperas intermedias.
+  const archivo = useRef<File | null>(null)
 
   useEffect(() => {
     document.title = 'Comparte RIBS BBQ'
@@ -38,17 +44,53 @@ export function PaginaCompartir() {
     obtenerEstado()
       .then((e) => vigente && setSalsas(e.salsas.map((s) => s.nombre)))
       .catch(() => undefined)
+      .finally(() => vigente && setListo(true))
     return () => {
       vigente = false
     }
   }, [])
 
-  const compartir = async () => {
-    try {
-      await navigator.share({ title: 'RIBS BBQ', text: 'Costillas BBQ a domicilio. ¡Pide aquí!', url: ENLACE })
-    } catch {
-      /* el usuario canceló */
+  // Genera el PNG del afiche cuando ya cargaron el QR y las salsas (la letra y las imágenes
+  // deben estar listas para que la imagen salga igual que en pantalla).
+  useEffect(() => {
+    if (!qr || !listo || !afiche.current) return
+    let vigente = true
+    const nodo = afiche.current
+    Promise.all([import('html-to-image'), document.fonts.ready])
+      .then(([m]) => m.toBlob(nodo, { pixelRatio: 2, backgroundColor: '#2f1c15', style: { borderRadius: '0' } }))
+      .then((blob) => {
+        if (vigente && blob) archivo.current = new File([blob], 'ribs-bbq.png', { type: 'image/png' })
+      })
+      .catch(() => undefined)
+    return () => {
+      vigente = false
     }
+  }, [qr, listo, salsas])
+
+  /**
+   * Celular (pantalla táctil): abre el menú nativo de compartir con la imagen.
+   * Computador: copia la imagen al portapapeles para pegarla donde se quiera (el panel de
+   * compartir de Windows no copia la imagen). Si el dispositivo no puede, no hace nada.
+   */
+  const compartir = () => {
+    const f = archivo.current
+    if (!f) return
+    const tactil = window.matchMedia('(pointer: coarse)').matches
+    const puedeCompartir = typeof navigator.canShare === 'function' && navigator.canShare({ files: [f] })
+    if (tactil && puedeCompartir) {
+      navigator
+        .share({ files: [f], text: `Costillas BBQ a domicilio. ¡Pide aquí! ${ENLACE}` })
+        .catch(() => undefined) // el usuario canceló
+      return
+    }
+    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return
+    navigator.clipboard
+      .write([new ClipboardItem({ 'image/png': f })])
+      .then(() => {
+        setImagenCopiada(true)
+        window.setTimeout(() => setImagenCopiada(false), 2500)
+      })
+      .catch(() => undefined)
   }
 
   const copiar = async () => {
@@ -65,6 +107,7 @@ export function PaginaCompartir() {
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center px-4 py-6">
       {/* Afiche: lo que se captura. Proporción vertical pensada para historias y publicaciones. */}
       <section
+        ref={afiche}
         aria-label="Afiche para compartir"
         className="relative w-full overflow-hidden rounded-3xl bg-gradient-to-b from-fondo via-fondo to-apoyo-2 px-6 pt-4 pb-8 text-center shadow-2xl ring-1 ring-apoyo-2"
       >
@@ -117,15 +160,13 @@ export function PaginaCompartir() {
 
       {/* Fuera del afiche, para que no salgan en la captura. */}
       <div className="mt-5 flex w-full flex-col gap-3">
-        {typeof navigator.share === 'function' && (
-          <button
-            type="button"
-            onClick={compartir}
-            className="min-h-12 rounded-full bg-impacto px-6 font-bold text-fondo transition hover:brightness-110"
-          >
-            Compartir enlace
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={compartir}
+          className="min-h-12 rounded-full bg-impacto px-6 font-bold text-fondo transition hover:brightness-110"
+        >
+          {imagenCopiada ? '¡Imagen copiada!' : 'Compartir'}
+        </button>
         <button
           type="button"
           onClick={copiar}
