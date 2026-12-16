@@ -7,7 +7,7 @@
 import type { CSSProperties } from 'react'
 
 /** Bloque gris animado; `i` define el orden de aparición (de arriba hacia abajo). */
-function Bloque({ className = '', i = 0 }: { className?: string; i?: number }) {
+export function Bloque({ className = '', i = 0 }: { className?: string; i?: number }) {
   return <div className={`esq ${className}`} style={{ '--i': i } as CSSProperties} />
 }
 

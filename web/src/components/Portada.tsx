@@ -1,8 +1,12 @@
-import { jornada } from '../config/jornada'
 import { formatoEntrega, formatoFechaHora, formatoPesos } from '../lib/formato'
 import type { Estado } from '../lib/tipos'
-import { PortadaCargando } from './Cargando'
+import { Bloque, PortadaCargando } from './Cargando'
 import { Contador } from './Contador'
+
+/** Agrega el punto final si el texto no termina ya en puntuación. */
+function conPunto(t: string) {
+  return /[.!?…]$/.test(t.trim()) ? t : `${t}.`
+}
 
 type Props = {
   /** null mientras responde el Apps Script: se muestran esqueletos en su lugar. */
@@ -29,7 +33,11 @@ export function Portada({ estado, abierto, onVencido }: Props) {
         <h1 className="mt-3 font-titulo text-6xl leading-none tracking-wide text-claro sm:text-7xl">
           Costillas BBQ
         </h1>
-        <p className="mt-3 text-lg text-arena">{jornada.producto}.</p>
+        {estado ? (
+          <p className="mt-3 text-lg text-arena">{conPunto(estado.descripcionProducto)}</p>
+        ) : (
+          <Bloque className="mt-3 h-14 w-full max-w-md rounded-md" />
+        )}
         {!estado ? (
           <PortadaCargando />
         ) : (

@@ -22,8 +22,8 @@ un formulario. Idioma del proyecto: español.
 web/          Frontend: React + Vite + TypeScript + Tailwind (se publica en Cloudflare Pages)
 apps-script/  Backend en Google Apps Script (Code.gs + appsscript.json)
 openspec/     Especificaciones, diseño y tareas
-docs/         Guías: configuracion-git, flujo-ramas, despliegue-cloudflare, despliegue-apps-script, lovable-prompt
-scripts/      probar-webapp.sh (pruebas del Web App)
+docs/         Guías: contexto-completo (respaldo integral), ambientes, configuracion-git, flujo-ramas, despliegue-cloudflare, despliegue-apps-script, lovable-prompt
+scripts/      probar-webapp.sh (pruebas del Web App), backend-simulado.js (simulador local)
 assets/       Logo y recursos de marca
 ```
 
@@ -54,12 +54,17 @@ assets/       Logo y recursos de marca
 
 ### Backend (activo)
 - Google Apps Script como Web App, ejecutado como el dueño de la hoja.
+  Versionado: cada cambio de `Code.gs` sube `VERSION` y el historial del encabezado
+  (semver: x.y.z). Al publicar, la misma versión va en la descripción de "Nueva versión".
+  El GET devuelve `version` para saber qué hay publicado.
+  Publicar: `docs/despliegue-apps-script.md` sección 5. Siempre "Nueva versión" en la
+  implementación existente; nunca "Nueva implementación" (cambia la URL y rompe la web).
   Código listo en `apps-script/Code.gs`; guía en `docs/despliegue-apps-script.md`.
 - La cuenta de Google puede cambiar: la web solo conoce `VITE_APPS_SCRIPT_URL`.
 - Pestañas: "Pedidos", "Config" (clave/valor), "Salsas" (Nombre, Descripción, Activa),
   "Municipios" (Nombre, Activo) e "Interesados" (Fecha, Nombre, Teléfono, Acepta
   publicidad). `configurarHoja()` las crea sin borrar datos.
-- Cierre (rama `propuesta-popup-cierre-fechas`, sin publicar): con los pedidos cerrados la
+- Cierre (en producción desde 2026-11-15): con los pedidos cerrados la
   web muestra un popup "foto finish" con mensaje único; "Avísame en la próxima" cambia el
   contenido por un formulario (nombre, celular, autorización obligatoria) que guarda en
   "Interesados". Ver `openspec/changes/add-cierre-interesados/`.
@@ -67,14 +72,16 @@ assets/       Logo y recursos de marca
   Teléfono de contacto, Dirección de entrega, Municipio, Cantidad de platos, Salsas,
   Estado del pago, ¿Envió pantallazo?, Fecha del pedido.
   "Estado del pago" nace en "Pendiente" y "¿Envió pantallazo?" en "No".
-  Columna opcional: ¿Acepta publicidad? (Sí/No), autorización de la Ley 1581.
+  Columnas opcionales: ¿Acepta publicidad? (Sí/No), autorización de la Ley 1581; y
+  Mensaje de salida (fórmula con enlace de WhatsApp "va en camino", texto en Config
+  `mensaje_en_camino`). Ver `openspec/changes/add-enlace-whatsapp-salida/`.
 - Sobrepedidos: con el cupo agotado el formulario sigue abierto; el pedido se registra sin
   N.º con "Estado del pago" = "Cancelado por Sobrepedidos", no cuenta para el cupo, y la web
   muestra un popup de cupos agotados con redes sociales (no abre WhatsApp). La web no
   muestra los cupos restantes. Ver `openspec/changes/add-lista-espera-sobrepedidos/`.
 - Claves de "Config": cupo_maximo (20), tipo_cupo (`platos`/`pedidos`), max_por_pedido,
   fecha_apertura, fecha_cierre, fecha_entrega, hora_entrega, precio_plato, pedidos_abiertos,
-  whatsapp_numero, instagram_url, facebook_url, tiktok_url (solo https).
+  whatsapp_numero, instagram_url, facebook_url, tiktok_url (solo https), mensaje_en_camino.
   El cupo cuenta solo pedidos desde `fecha_apertura`.
 
 ### Negocio
@@ -82,7 +89,7 @@ assets/       Logo y recursos de marca
 - El cupo cuenta platos por defecto; límite y modo parametrizables.
 - Tres salsas (Tradicional, Dulce, Picante), parametrizables con descripción; el cliente
   elige salsa por plato.
-- El pago se confirma por WhatsApp. La web no muestra ni recibe datos de pago.
+- El pago se confirma por WhatsApp. La web muestra el QR de Bre-B (`web/public/qr-breb.png`, ver `openspec/changes/add-pago-qr-breb/`) pero no recibe ni guarda datos ni comprobantes de pago.
 - Automatización de WhatsApp: Fase 2, fuera de alcance.
 
 ## Datos de referencia (del flyer, no definitivos)
@@ -131,7 +138,12 @@ formulario en el centro, testimonios y galería de clientes al final.
 - Ramas (desde 2026-11-13, ver `docs/flujo-ramas.md`): todo lo nuevo sale de `dev`
   en una rama de trabajo y vuelve a `dev`; `qa` se prueba en local; `main` es producción
   (Cloudflare). Nunca trabajar directo en `main`. Las pruebas en local no escriben en la
-  hoja de producción: usar `web/.env.local` con una hoja de pruebas o vacío.
+  hoja de producción: `npm run dev` usa `web/.env.development` (hoja DEV) y
+  `npm run dev:simulado` el simulador local. Ver `docs/ambientes.md`. `npm run preview`
+  apunta a PROD: no enviar datos desde ahí.
+- Ambientes (desde 2026-11-15): PROD = hoja real (`web/.env`, Cloudflare); DEV = copia
+  "RIBS BBQ - DEV" sin clientes reales (`web/.env.development`). clasp solo se conecta a
+  DEV (`apps-script/.clasp.json`); PROD se publica a mano.
 
 ## Siguiente paso
 1. Web publicada en https://oscarvergara-ribs-bbq.pages.dev (Cloudflare Pages, cuenta del
