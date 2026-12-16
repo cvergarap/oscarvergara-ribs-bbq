@@ -21,9 +21,9 @@ indicación de enviar el comprobante por WhatsApp. Con `qr_tipo` Fijo MUST mostr
 - **THEN** el bloque no aparece y el resto de la confirmación no cambia
 
 ### Requirement: Página de pago
-La ruta `/pago` MUST mostrar solo el QR de pago (con total y N.º de pedido si vienen en la
+La ruta `/pago` MUST abrir el PDF del banco (`qr-breb.pdf`). La ruta `/pago?vista=pagina` MUST mostrar solo el QR de pago (con total y N.º de pedido si vienen en la
 URL) y un botón para enviar el comprobante por WhatsApp.
 
 #### Scenario: Enlace por WhatsApp
-- **WHEN** el cliente abre `/pago?total=38000&n=12`
+- **WHEN** el cliente abre `/pago?vista=pagina&total=38000&n=12`
 - **THEN** ve "Pedido #12", "$ 38.000" y el QR

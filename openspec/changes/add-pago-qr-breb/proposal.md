@@ -13,7 +13,8 @@ enlace se pueda mandar en los mensajes de WhatsApp.
     o código), reemplazando `{total}` y `{numero}` por los del pedido.
 - **Confirmación del pedido:** bloque "Paga con Bre-B" con el QR, el total y la indicación de
   enviar el comprobante por WhatsApp; enlace "Ver el QR en una página aparte".
-- **Página `/pago`:** solo el QR, con `?total=38000&n=12` opcionales (valor y N.º de pedido) y
+- **Página `/pago`:** abre el PDF del banco con todos los datos (`web/public/qr-breb.pdf`: QR,
+  nombre y llave). La versión en página, solo con el QR, es `/pago?vista=pagina` y admite `&total=38000&n=12` opcionales (valor y N.º de pedido) y
   botón "Enviar comprobante" por WhatsApp. No indexable (`noindex`).
 - Se actualiza la regla de CLAUDE.md "la web no muestra datos de pago": ahora muestra el QR
   (público por naturaleza); sigue sin recibir ni guardar datos de pago ni comprobantes.

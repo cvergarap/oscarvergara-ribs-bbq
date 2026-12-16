@@ -128,8 +128,8 @@ borran de la hoja antes de abrir la jornada (tarea 6.3).
 - La URL `/exec` es pública por naturaleza; toda validación vive en el script.
 
 ## QR de pago Bre-B y página /pago
-- La confirmación del pedido muestra el QR. El enlace `https://<tu-dominio>/pago` abre una
-  página solo con el QR; para mandarlo por WhatsApp con valor y pedido:
-  `https://oscarvergara-ribs-bbq.pages.dev/pago?total=38000&n=12`.
+- La confirmación del pedido muestra el QR. El enlace `https://oscarvergara-ribs-bbq.pages.dev/pago`
+  abre el PDF del banco con todos los datos (`web/public/qr-breb.pdf`). La página solo con el QR,
+  el valor y el botón de comprobante: `/pago?vista=pagina&total=38000&n=12`.
 - El QR fijo está en `web/public/qr-breb.svg`. Para cambiarlo: regenerar el SVG con el texto
   del QR nuevo (el PDF del banco trae el QR en baja resolución) y reemplazar el archivo.

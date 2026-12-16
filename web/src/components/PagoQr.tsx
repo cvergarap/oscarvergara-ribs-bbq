@@ -76,7 +76,7 @@ export function PagoBreb({
 }) {
   const [oculto, setOculto] = useState(false)
   if (oculto) return null
-  const enlace = `/pago?total=${total}${numero ? `&n=${numero}` : ''}`
+  const enlace = '/pago'
   return (
     <div className="mt-5 rounded-2xl bg-white p-4 text-center">
       <p className="font-semibold">Paga con Bre-B</p>
@@ -96,7 +96,7 @@ export function PagoBreb({
         rel="noreferrer"
         className="mt-2 inline-block text-sm font-semibold underline underline-offset-4"
       >
-        Ver el QR en una página aparte
+        Ver el QR completo (PDF)
       </a>
     </div>
   )
