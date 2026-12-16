@@ -57,6 +57,7 @@ function estadoLocal(): Estado {
     qrUrl: jornada.qr.url,
     maxPorPedido: jornada.maxPorPedido,
     salsas: jornada.salsas,
+    bebidas: jornada.bebidas,
     municipios: jornada.municipios,
     whatsappNumero: WHATSAPP_NUMERO,
     redes: jornada.redes,
@@ -78,6 +79,7 @@ function pedidoLocal(p: Pedido, estado: Estado): Resultado {
       municipio: limpiar(p.municipio),
       cantidad,
       salsasTexto: textoSalsas(p.salsas),
+      bebidasTexto: textoSalsas(p.bebidas),
       total: cantidad * estado.precioPlato,
       fechaEntrega: estado.fechaEntrega,
       horaEntrega: estado.horaEntrega,
@@ -107,6 +109,8 @@ type EstadoApi = {
   /** Opcional: versiones anteriores del script no la envían. */
   hora_entrega?: string
   salsas: { nombre: string; descripcion: string }[]
+  /** Opcional: versiones anteriores del script no la envían. */
+  bebidas?: string[]
   municipios: string[]
   whatsapp_numero: string
   /** Opcional: versiones anteriores del script no la envían. */
@@ -141,6 +145,7 @@ async function estadoRemoto(): Promise<Estado> {
     qrUrl: d.qr_url?.trim() || '',
     maxPorPedido: d.max_por_pedido,
     salsas: d.salsas,
+    bebidas: d.bebidas ?? [],
     municipios: d.municipios,
     whatsappNumero: d.whatsapp_numero || WHATSAPP_NUMERO,
     redes: redesDe(d.redes),
@@ -152,6 +157,7 @@ async function estadoRemoto(): Promise<Estado> {
 
 async function pedidoRemoto(p: Pedido, estado: Estado): Promise<Resultado> {
   const salsas = Object.fromEntries(Object.entries(p.salsas).filter(([, n]) => n > 0))
+  const bebidas = Object.fromEntries(Object.entries(p.bebidas).filter(([, n]) => n > 0))
   // text/plain evita la verificación previa de CORS, que Apps Script no responde.
   const resp = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
@@ -162,6 +168,7 @@ async function pedidoRemoto(p: Pedido, estado: Estado): Promise<Resultado> {
       direccion: p.direccion,
       municipio: p.municipio,
       salsas,
+      bebidas,
       acepta_datos: p.aceptaDatos,
       acepta_publicidad: p.aceptaPublicidad,
       sitio_web: p.sitioWeb,
@@ -190,6 +197,7 @@ async function pedidoRemoto(p: Pedido, estado: Estado): Promise<Resultado> {
       municipio: d.resumen.municipio,
       cantidad: d.resumen.cantidad,
       salsasTexto: d.resumen.salsas,
+      bebidasTexto: d.resumen.bebidas ?? '',
       total: d.resumen.total,
       fechaEntrega: d.resumen.fecha_entrega ?? estado.fechaEntrega,
       horaEntrega: estado.horaEntrega,
