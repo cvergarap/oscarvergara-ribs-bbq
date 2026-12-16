@@ -81,7 +81,7 @@ export default function App() {
         {estado && resumen && (
           <Confirmacion
             resumen={resumen}
-            whatsappNumero={estado.whatsappNumero}
+            estado={estado}
             onNuevo={() => setResumen(null)}
           />
         )}

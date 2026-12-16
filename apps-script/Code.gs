@@ -3,10 +3,13 @@
  *
  * Copyright (c) 2026 Oscar Vergara. Todos los derechos reservados. Ver LICENSE.
  *
- * Versión: 1.3.1 (2026-11-15). Al publicar, escribir la misma versión en la descripción
+ * Versión: 1.6.0 (2026-12-15). Al publicar, escribir la misma versión en la descripción
  * de "Nueva versión" y subir VERSION abajo. La web la puede ver en el GET (campo version).
  *
  * Historial:
+ *   1.6.0  2026-12-15  Config qr_tipo (Fijo/Dinámico) y qr_url para el QR de pago Bre-B (campos qr_tipo y qr_url en el GET).
+ *   1.5.0  2026-12-15  Config descripcion_producto: texto de la portada editable desde la hoja (campo descripcion_producto en el GET).
+ *   1.4.0  2026-12-15  configurarCostos(): pestañas Costos_* (insumos, gastos, resumen con parámetros); no se exponen en el GET.
  *   1.3.1  2026-11-15  Emojis del mensaje de salida: ENLACE_EN_CAMINO y api.whatsapp.com (no wa.me).
  *   1.3.0  2026-11-15  Enlace de WhatsApp "va en camino" (columna Mensaje de salida).
  *   1.2.0  2026-11-13  Registro de interesados (pestaña Interesados) desde el popup de cierre.
@@ -31,7 +34,7 @@
 // ---------------------------------------------------------------------------
 
 // Versión del script (ver historial arriba). Se devuelve en el GET para saber qué hay publicado.
-var VERSION = '1.3.1';
+var VERSION = '1.6.0';
 
 var ZONA_HORARIA = 'America/Bogota';
 
@@ -42,6 +45,14 @@ var HOJAS = {
   MUNICIPIOS: 'Municipios',
   INTERESADOS: 'Interesados'
 };
+
+// Pestañas de costos (solo del dueño). Ningún endpoint las lee: no están en HOJAS a propósito.
+var HOJAS_COSTOS = {
+  INSUMOS: 'Costos_Insumos',
+  GASTOS: 'Costos_Gastos',
+  RESUMEN: 'Costos_Resumen'
+};
+var FILAS_COSTOS = 200; // filas con fórmulas precargadas en Insumos y Gastos
 
 // Encabezados de "Interesados": personas que llegaron tarde y piden aviso de la próxima jornada.
 var COLUMNAS_INTERESADOS = ['Fecha', 'Nombre', 'Teléfono', 'Acepta publicidad'];
@@ -75,6 +86,9 @@ var COLUMNAS_OPCIONALES = [COL.ACEPTA_PUBLICIDAD, COL.MENSAJE_SALIDA];
 var MENSAJE_EN_CAMINO = '¡Hola {nombre}! 🔥 Gracias por tu compra en RIBS BBQ. ' +
   'Tu pedido #{numero} ({platos}) ya va en camino. ¡Buen provecho!';
 
+// Texto de la portada bajo "Costillas BBQ". Se cambia en Config (descripcion_producto).
+var DESCRIPCION_PRODUCTO = 'Costillas BBQ de 570 g aprox. + 120 g de papas a la francesa rizadas';
+
 // "Estado del pago" de un pedido que llegó con el cupo agotado. No cuenta para el cupo.
 var ESTADO_SOBREPEDIDO = 'Cancelado por Sobrepedidos';
 
@@ -84,7 +98,9 @@ var CLAVES_CONFIG = [
   ['fecha_apertura', ''], ['fecha_cierre', ''], ['fecha_entrega', ''], ['hora_entrega', ''],
   ['precio_plato', 30000], ['pedidos_abiertos', 'NO'], ['whatsapp_numero', ''],
   ['instagram_url', ''], ['facebook_url', ''], ['tiktok_url', ''],
-  ['mensaje_en_camino', MENSAJE_EN_CAMINO]
+  ['mensaje_en_camino', MENSAJE_EN_CAMINO],
+  ['descripcion_producto', DESCRIPCION_PRODUCTO],
+  ['qr_tipo', 'Fijo'], ['qr_url', '']
 ];
 
 // Valores por defecto si una clave de "Config" falta o está vacía.
@@ -101,13 +117,17 @@ var CONFIG_DEFECTO = {
   whatsapp_numero: '',
   instagram_url: '',
   facebook_url: '',
-  tiktok_url: ''
+  tiktok_url: '',
+  descripcion_producto: DESCRIPCION_PRODUCTO,
+  qr_tipo: 'Fijo',
+  qr_url: ''
 };
 
 var LIMITES = {
   NOMBRE: { min: 3, max: 80 },
   DIRECCION: { min: 5, max: 150 },
-  CUERPO_MAX: 5000
+  CUERPO_MAX: 5000,
+  DESCRIPCION_PRODUCTO: 200
 };
 
 var MENSAJES = {
@@ -179,6 +199,9 @@ function construirEstado_() {
     cupos_restantes: ctx.restantes,
     max_por_pedido: ctx.config.max_por_pedido,
     precio_plato: ctx.config.precio_plato,
+    descripcion_producto: ctx.config.descripcion_producto,
+    qr_tipo: ctx.config.qr_tipo,
+    qr_url: ctx.config.qr_url,
     fecha_cierre: isoONulo_(ctx.config.fecha_cierre),
     fecha_entrega: textoFecha_(ctx.config.fecha_entrega),
     hora_entrega: ctx.config.hora_entrega,
@@ -659,7 +682,11 @@ function leerConfig_(libro) {
     whatsapp_numero: String(valor('whatsapp_numero')).replace(/\D/g, ''),
     instagram_url: urlSegura_(valor('instagram_url')),
     facebook_url: urlSegura_(valor('facebook_url')),
-    tiktok_url: urlSegura_(valor('tiktok_url'))
+    tiktok_url: urlSegura_(valor('tiktok_url')),
+    descripcion_producto: limpiarTexto_(valor('descripcion_producto')).substring(0, LIMITES.DESCRIPCION_PRODUCTO) ||
+      DESCRIPCION_PRODUCTO,
+    qr_tipo: normalizar_(valor('qr_tipo')) === 'dinamico' ? 'dinamico' : 'fijo',
+    qr_url: urlSegura_(valor('qr_url'))
   };
 }
 
@@ -829,6 +856,15 @@ function configurarHoja() {
     cfg.getRange(filaIni, 1, nuevas.length, 2).setValues(nuevas);
   }
 
+  // qr_tipo: lista desplegable (Fijo / Dinámico).
+  var claves = cfg.getLastRow() >= 2 ? cfg.getRange(2, 1, cfg.getLastRow() - 1, 1).getValues() : [];
+  for (var k = 0; k < claves.length; k++) {
+    if (String(claves[k][0]).trim().toLowerCase() === 'qr_tipo') {
+      cfg.getRange(k + 2, 2).setDataValidation(SpreadsheetApp.newDataValidation()
+        .requireValueInList(['Fijo', 'Dinámico'], true).setAllowInvalid(false).build());
+    }
+  }
+
   if (!libro.getSheetByName(HOJAS.SALSAS)) {
     var sal = libro.insertSheet(HOJAS.SALSAS);
     sal.getRange(1, 1, 4, 3).setValues([
@@ -852,6 +888,198 @@ function configurarHoja() {
   console.log('Enlaces de WhatsApp agregados o actualizados en "Mensaje de salida": ' + enlaces + '.');
   console.log('Hoja lista. Columnas agregadas a Pedidos: ' + (faltan.join(', ') || 'ninguna') +
     '. Claves agregadas a Config: ' + (nuevas.map(function (c) { return c[0]; }).join(', ') || 'ninguna'));
+}
+
+// ---------------------------------------------------------------------------
+// Cálculo de costos y precio de venta (ejecutar a mano desde el editor)
+// Especificación: openspec/changes/add-calculo-costos/. Guía: docs/calculo-costos.md
+// ---------------------------------------------------------------------------
+
+var COLOR_EDITABLE = '#FCE4D0';
+var COLOR_ENCABEZADO = '#2F1C15';
+
+/**
+ * Crea las pestañas Costos_Insumos, Costos_Gastos y Costos_Resumen (con los parámetros arriba,
+ * para ver el precio cambiar en vivo). No usa "Config" (esa es de la web). No borra datos:
+ * agrega lo que falte; los valores de ejemplo solo se ponen en pestañas nuevas.
+ */
+function configurarCostos() {
+  var libro = SpreadsheetApp.getActiveSpreadsheet();
+  var ultima = FILAS_COSTOS;
+  var nombreRes = HOJAS_COSTOS.RESUMEN;
+
+  // --- Insumos: A Insumo | B Cantidad | C Unidad | D Costo compra | E Platos que rinde | F Costo por plato | G Notas
+  var ins = libro.getSheetByName(HOJAS_COSTOS.INSUMOS);
+  var nuevaIns = !ins;
+  if (nuevaIns) ins = libro.insertSheet(HOJAS_COSTOS.INSUMOS);
+  encabezadosCostos_(ins, ['Insumo', 'Cantidad comprada', 'Unidad de medida', 'Costo de la compra ($)',
+    'Platos que rinde', 'Costo por plato ($)', 'Notas']);
+  if (nuevaIns) {
+    ins.getRange(2, 1, 4, 7).setValues([
+      ['Costillas de cerdo', 5, 'kg', 140000, 8, '', 'EJEMPLO: reemplazar por tus costos'],
+      ['Papas rizadas', 2, 'kg', 18000, 16, '', 'EJEMPLO'],
+      ['Salsa BBQ', 1, 'l', 12000, 20, '', 'EJEMPLO'],
+      ['Empaque (caja + bolsa)', 50, 'unidad', 40000, 50, '', 'EJEMPLO']
+    ]);
+  }
+  formulasVacias_(ins, 6, ultima, function (r) {
+    return '=IFERROR(IF(AND(ISNUMBER(D' + r + '),ISNUMBER(E' + r + '),E' + r + '>0),D' + r + '/E' + r + ',""),"")';
+  });
+  listaDesplegable_(ins.getRange(2, 3, ultima - 1, 1), ['g', 'kg', 'libra', 'ml', 'l', 'unidad', 'paquete', 'caja']);
+  numeroNoNegativo_(ins.getRange(2, 2, ultima - 1, 1));
+  numeroNoNegativo_(ins.getRange(2, 4, ultima - 1, 2));
+  ins.getRange(2, 4, ultima - 1, 1).setNumberFormat('$#,##0');
+  ins.getRange(2, 6, ultima - 1, 1).setNumberFormat('$#,##0.##').setBackground('#EEEEEE');
+  ins.setColumnWidth(1, 200); ins.setColumnWidths(2, 5, 130); ins.setColumnWidth(7, 280);
+
+  // --- Gastos: A Concepto | B Tipo | C Monto | D Prorrateo | E Costo por plato | F Notas
+  var gas = libro.getSheetByName(HOJAS_COSTOS.GASTOS);
+  var nuevaGas = !gas;
+  if (nuevaGas) gas = libro.insertSheet(HOJAS_COSTOS.GASTOS);
+  encabezadosCostos_(gas, ['Concepto', 'Tipo', 'Monto ($)', 'Prorrateo', 'Costo por plato ($)', 'Notas']);
+  if (nuevaGas) {
+    gas.getRange(2, 1, 4, 6).setValues([
+      ['Gas de la cocina', 'Variable', 20000, 'Por jornada', '', 'EJEMPLO: se gasta en cada jornada'],
+      ['Domicilio', 'Variable', 3000, 'Por plato', '', 'EJEMPLO'],
+      ['Arriendo / servicios', 'Fijo', 120000, 'Mensual', '', 'EJEMPLO: se reparte entre las jornadas del mes'],
+      ['Publicidad', 'Fijo', 60000, 'Mensual', '', 'EJEMPLO']
+    ]);
+  }
+  var P = nombreRes + '!$B$5', J = nombreRes + '!$B$6';
+  formulasVacias_(gas, 5, ultima, function (r) {
+    var m = 'C' + r, d = 'D' + r;
+    return '=IFERROR(IF(OR(A' + r + '="",NOT(ISNUMBER(' + m + '))),"",IFS(' +
+      d + '="Por plato",' + m + ',' +
+      d + '="Por jornada",' + m + '/' + P + ',' +
+      d + '="Mensual",' + m + '/(' + J + '*' + P + '),' +
+      d + '="Anual",' + m + '/(12*' + J + '*' + P + '))),"")';
+  });
+  listaDesplegable_(gas.getRange(2, 2, ultima - 1, 1), ['Fijo', 'Variable']);
+  listaDesplegable_(gas.getRange(2, 4, ultima - 1, 1), ['Por plato', 'Por jornada', 'Mensual', 'Anual']);
+  numeroNoNegativo_(gas.getRange(2, 3, ultima - 1, 1));
+  gas.getRange(2, 3, ultima - 1, 1).setNumberFormat('$#,##0');
+  gas.getRange(2, 5, ultima - 1, 1).setNumberFormat('$#,##0.##').setBackground('#EEEEEE');
+  gas.setColumnWidth(1, 200); gas.setColumnWidths(2, 4, 130); gas.setColumnWidth(6, 300);
+
+  // --- Resumen: parámetros arriba (B2:B7), resultados abajo. Las fórmulas se reescriben siempre;
+  // los valores de los parámetros solo si están vacíos.
+  var res = libro.getSheetByName(nombreRes) || libro.insertSheet(nombreRes);
+  var I = HOJAS_COSTOS.INSUMOS, G = HOJAS_COSTOS.GASTOS;
+  var filas = [
+    // [rótulo, valor o fórmula (null = parámetro), nota]
+    ['PARÁMETROS (celdas naranja = editables; el resultado cambia al instante)', 'Valor', 'Nota'],
+    ['Modo de ganancia', null, 'Elige: Porcentaje o Valor fijo'],
+    ['Ganancia en porcentaje (sobre el costo)', null, 'Se usa si el modo es Porcentaje. Ej.: 30%'],
+    ['Ganancia en valor fijo ($ por plato)', null, 'Se usa si el modo es Valor fijo'],
+    ['Platos por jornada', null, 'Para repartir costos por jornada, mensuales y anuales'],
+    ['Jornadas por mes', null, 'Cuántas jornadas de venta haces al mes'],
+    ['Redondear precio hacia arriba a múltiplos de ($)', null, '0 = sin redondeo. Ej.: 100 o 500'],
+    ['', '', ''],
+    ['RESULTADO POR PLATO', 'Valor', 'Cómo se calcula'],
+    ['Costo de insumos', '=SUM(' + I + '!F2:F' + ultima + ')', 'Suma de "Costo por plato" en ' + I],
+    ['Costos fijos', '=SUMIF(' + G + '!B2:B' + ultima + ',"Fijo",' + G + '!E2:E' + ultima + ')', 'Gastos tipo Fijo, prorrateados'],
+    ['Costos variables', '=SUMIF(' + G + '!B2:B' + ultima + ',"Variable",' + G + '!E2:E' + ultima + ')', 'Gastos tipo Variable, prorrateados'],
+    ['COSTO TOTAL POR PLATO', '=SUM(B10:B12)', 'Insumos + fijos + variables'],
+    ['Ganancia por plato', '=IF(B2="Valor fijo",N(B4),B13*N(B3))', 'Según el modo elegido'],
+    ['Precio sin redondear', '=B13+B14', 'Costo total + ganancia'],
+    ['PRECIO SUGERIDO DE VENTA', '=IF(N(B7)>0,CEILING(B15,B7),B15)', 'Redondeado hacia arriba'],
+    ['', '', ''],
+    ['COMPARACIÓN CON EL PRECIO ACTUAL', 'Valor', 'Nota'],
+    ['Precio actual de venta', '=IFERROR(VLOOKUP("precio_plato",Config!$A$2:$B$100,2,FALSE),"")', 'Solo lectura: viene de Config (precio_plato). Para cambiarlo, hazlo en Config'],
+    ['Diferencia (actual - sugerido)', '=IF(ISNUMBER(B19),B19-B16,"")', 'Negativo = cobras menos de lo sugerido'],
+    ['Ganancia real por plato (precio actual)', '=IF(ISNUMBER(B19),B19-B13,"")', 'Precio actual - costo total'],
+    ['Margen real sobre el precio', '=IF(AND(ISNUMBER(B19),N(B19)>0),B21/B19,"")', 'Ganancia real / precio actual'],
+    ['Diagnóstico', '=IF(NOT(ISNUMBER(B19)),"Falta precio_plato en Config",IF(B13=0,"Registra insumos y gastos",IF(B19>=B16,"✅ El precio actual cubre costos y ganancia","⚠️ El precio actual está por debajo del sugerido")))', ''],
+    ['', '', ''],
+    ['POR JORNADA', 'Valor', 'Nota'],
+    ['Platos por jornada', '=B5', ''],
+    ['Costo total de la jornada', '=B13*B26', 'Costo total por plato × platos'],
+    ['Ingreso a precio actual', '=IF(ISNUMBER(B19),B19*B26,"")', ''],
+    ['Utilidad a precio actual', '=IF(ISNUMBER(B28),B28-B27,"")', 'Ingreso - costo'],
+    ['Utilidad a precio sugerido', '=B16*B26-B27', 'Ingreso al precio sugerido - costo']
+  ];
+  var n = filas.length;
+  res.getRange(1, 1, n, 1).setValues(filas.map(function (f) { return [f[0]]; }));
+  res.getRange(1, 3, n, 1).setValues(filas.map(function (f) { return [f[2]]; }));
+  res.getRange('B1').setValue('Valor');
+  for (var i = 8; i < n; i++) {
+    var f = filas[i][1];
+    if (f.charAt(0) === '=') res.getRange(i + 1, 2).setFormula(f);
+    else res.getRange(i + 1, 2).setValue(f);
+  }
+  [['B2', 'Porcentaje'], ['B3', 0.3], ['B4', 8000], ['B5', 20], ['B6', 4], ['B7', 100]].forEach(function (p) {
+    var c = res.getRange(p[0]);
+    if (c.isBlank()) c.setValue(p[1]);
+  });
+  res.getRange('B2:B7').setBackground(COLOR_EDITABLE).setFontWeight('bold');
+  listaDesplegable_(res.getRange('B2'), ['Porcentaje', 'Valor fijo']);
+  numeroNoNegativo_(res.getRange('B3:B7'));
+  res.getRange('B3').setNumberFormat('0.##%');
+  res.getRange('B4').setNumberFormat('$#,##0');
+  res.getRange('B7').setNumberFormat('$#,##0');
+  res.getRange('B10:B16').setNumberFormat('$#,##0');
+  res.getRange('B19:B21').setNumberFormat('$#,##0');
+  res.getRange('B22').setNumberFormat('0.0%');
+  res.getRange('B27:B30').setNumberFormat('$#,##0');
+  [1, 9, 18, 25].forEach(function (r) {
+    res.getRange(r, 1, 1, 3).setBackground(COLOR_ENCABEZADO).setFontColor('#FDEED6').setFontWeight('bold');
+  });
+  res.getRange('A13:B13').setFontWeight('bold');
+  res.getRange('A16:B16').setFontWeight('bold').setBackground('#FDEED6').setFontSize(12);
+  res.setColumnWidth(1, 380); res.setColumnWidth(2, 170); res.setColumnWidth(3, 420);
+  res.getRange('B1:B' + n).setHorizontalAlignment('right');
+
+  // Aviso (no bloqueo) al editar columnas y celdas calculadas
+  avisoCalculado_(ins, ins.getRange(2, 6, ultima - 1, 1));
+  avisoCalculado_(gas, gas.getRange(2, 5, ultima - 1, 1));
+  avisoCalculado_(res, res.getRange('B10:B30'));
+
+  [res, ins, gas].forEach(function (h) { h.setTabColor('#EF7224'); });
+  console.log('Costos listos: ' + [nombreRes, HOJAS_COSTOS.INSUMOS, HOJAS_COSTOS.GASTOS].join(', '));
+}
+
+/** Escribe encabezados solo si la fila 1 está vacía y les da estilo. */
+function encabezadosCostos_(hoja, lista) {
+  var r = hoja.getRange(1, 1, 1, lista.length);
+  if (r.getValues()[0].every(function (v) { return v === ''; })) r.setValues([lista]);
+  r.setBackground(COLOR_ENCABEZADO).setFontColor('#FDEED6').setFontWeight('bold').setWrap(true);
+  hoja.setFrozenRows(1);
+}
+
+/** Pone la fórmula solo en las celdas vacías de la columna (filas 2..ultima). */
+function formulasVacias_(hoja, col, ultima, fn) {
+  var rango = hoja.getRange(2, col, ultima - 1, 1);
+  var forms = rango.getFormulas();
+  var vals = rango.getValues();
+  var vacias = [];
+  for (var i = 0; i < forms.length; i++) {
+    if (!forms[i][0] && vals[i][0] === '') vacias.push(i);
+  }
+  if (vacias.length === forms.length) {
+    rango.setFormulas(vacias.map(function (i) { return [fn(i + 2)]; }));
+  } else {
+    vacias.forEach(function (i) { hoja.getRange(i + 2, col).setFormula(fn(i + 2)); });
+  }
+}
+
+function listaDesplegable_(rango, opciones) {
+  rango.setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(opciones, true).setAllowInvalid(false).build());
+}
+
+function numeroNoNegativo_(rango) {
+  rango.setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false)
+    .setHelpText('Escribe un número mayor o igual a 0').build());
+}
+
+/** Protección solo de advertencia (no bloquea) sobre celdas con fórmulas. Evita duplicarla. */
+function avisoCalculado_(hoja, rango) {
+  var yaTiene = hoja.getProtections(SpreadsheetApp.ProtectionType.RANGE).some(function (p) {
+    return p.getDescription() === 'Calculado: no editar' &&
+      p.getRange().getA1Notation() === rango.getA1Notation();
+  });
+  if (!yaTiene) rango.protect().setDescription('Calculado: no editar').setWarningOnly(true);
 }
 
 /** Prueba rápida desde el editor: muestra el estado de la jornada en el registro. */

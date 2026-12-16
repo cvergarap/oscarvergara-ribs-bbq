@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { formatoEntrega, formatoPesos } from '../lib/formato'
 import type { Resumen } from '../lib/tipos'
+import { PagoBreb } from './PagoQr'
+import type { Estado } from '../lib/tipos'
 import { copiarTexto, enlacesWhatsApp, esCelular, mensajePedido } from '../lib/whatsapp'
 
 const claseBotonVerde =
@@ -10,13 +12,14 @@ const claseBotonBorde =
 
 export function Confirmacion({
   resumen,
-  whatsappNumero,
+  estado,
   onNuevo,
 }: {
   resumen: Resumen
-  whatsappNumero: string
+  estado: Estado
   onNuevo: () => void
 }) {
+  const whatsappNumero = estado.whatsappNumero
   const mensaje = mensajePedido(resumen)
   const enlaces = enlacesWhatsApp(whatsappNumero, mensaje)
   const [celular] = useState(esCelular)
@@ -55,6 +58,8 @@ export function Confirmacion({
             <dd className="font-titulo text-2xl tracking-wide text-promo">{formatoPesos(resumen.total)}</dd>
           </div>
         </dl>
+
+        <PagoBreb estado={estado} total={resumen.total} numero={resumen.numero} />
 
         {celular ? (
           <a href={enlaces.universal} className={`mt-6 ${claseBotonVerde}`}>

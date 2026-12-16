@@ -30,6 +30,9 @@ Pestaña **Config** (las fechas en texto, hora de Colombia):
 | fecha_apertura | 2026-11-12 18:00 | Solo cuentan pedidos desde aquí |
 | fecha_cierre | 2026-11-20 12:00 | |
 | fecha_entrega | 2026-11-21 | |
+| descripcion_producto | Costillas BBQ de 570 g aprox. + … | Texto bajo el título de la portada (máx. 200 caracteres). Vacío = texto por defecto |
+| qr_tipo | Fijo | `Fijo` o `Dinámico` (lista). Fijo muestra la imagen del QR; Dinámico lo genera la web desde `qr_url` |
+| qr_url | | Fijo: enlace https a la imagen (vacío = `qr-breb.svg` de la web). Dinámico: enlace o texto del QR con `{total}` y `{numero}` |
 | hora_entrega | 14:00 | Opcional, 24 h. Si falta, la web usa la de `web/src/config/jornada.ts` |
 | precio_plato | 30000 | |
 | pedidos_abiertos | SI | `NO` cierra todo al instante |
@@ -123,3 +126,10 @@ borran de la hoja antes de abrir la jornada (tarea 6.3).
 - La hoja sigue sin compartirse con "cualquier persona con el enlace". El acceso
   "Cualquier usuario" es al script, no a la hoja.
 - La URL `/exec` es pública por naturaleza; toda validación vive en el script.
+
+## QR de pago Bre-B y página /pago
+- La confirmación del pedido muestra el QR. El enlace `https://oscarvergara-ribs-bbq.pages.dev/pago`
+  abre el PDF del banco con todos los datos (`web/public/qr-breb.pdf`). La página solo con el QR,
+  el valor y el botón de comprobante: `/pago?vista=pagina&total=38000&n=12`.
+- El QR fijo está en `web/public/qr-breb.svg`. Para cambiarlo: regenerar el SVG con el texto
+  del QR nuevo (el PDF del banco trae el QR en baja resolución) y reemplazar el archivo.
