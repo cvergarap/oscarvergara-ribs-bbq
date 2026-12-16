@@ -71,6 +71,13 @@ export function Pie({ onAvisoDatos }: { onAvisoDatos: () => void }) {
     <footer className="mt-10 border-t border-apoyo-2/60 px-4 py-8 text-center text-sm text-apoyo-3">
       <p className="font-titulo text-2xl tracking-wide text-claro">RIBS BBQ</p>
       <p className="mt-2">El pago se confirma por WhatsApp. Esta página no pide datos de pago.</p>
+      <a
+        href="/compartir"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-apoyo-3 px-5 font-semibold text-claro hover:bg-apoyo-2/40"
+      >
+        Comparte esta página con un QR
+      </a>
+      <br />
       <button
         type="button"
         onClick={onAvisoDatos}
