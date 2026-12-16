@@ -22,6 +22,8 @@ export type Estado = {
   /** HH:mm (24 h) */
   horaEntrega: string | null
   precioPlato: number
+  /** Texto bajo el título de la portada (Config: descripcion_producto). */
+  descripcionProducto: string
   maxPorPedido: number
   salsas: Salsa[]
   municipios: string[]

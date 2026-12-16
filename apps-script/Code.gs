@@ -3,10 +3,11 @@
  *
  * Copyright (c) 2026 Oscar Vergara. Todos los derechos reservados. Ver LICENSE.
  *
- * Versión: 1.4.0 (2026-12-15). Al publicar, escribir la misma versión en la descripción
+ * Versión: 1.5.0 (2026-12-15). Al publicar, escribir la misma versión en la descripción
  * de "Nueva versión" y subir VERSION abajo. La web la puede ver en el GET (campo version).
  *
  * Historial:
+ *   1.5.0  2026-12-15  Config descripcion_producto: texto de la portada editable desde la hoja (campo descripcion_producto en el GET).
  *   1.4.0  2026-12-15  configurarCostos(): pestañas Costos_* (insumos, gastos, resumen con parámetros); no se exponen en el GET.
  *   1.3.1  2026-11-15  Emojis del mensaje de salida: ENLACE_EN_CAMINO y api.whatsapp.com (no wa.me).
  *   1.3.0  2026-11-15  Enlace de WhatsApp "va en camino" (columna Mensaje de salida).
@@ -32,7 +33,7 @@
 // ---------------------------------------------------------------------------
 
 // Versión del script (ver historial arriba). Se devuelve en el GET para saber qué hay publicado.
-var VERSION = '1.4.0';
+var VERSION = '1.5.0';
 
 var ZONA_HORARIA = 'America/Bogota';
 
@@ -84,6 +85,9 @@ var COLUMNAS_OPCIONALES = [COL.ACEPTA_PUBLICIDAD, COL.MENSAJE_SALIDA];
 var MENSAJE_EN_CAMINO = '¡Hola {nombre}! 🔥 Gracias por tu compra en RIBS BBQ. ' +
   'Tu pedido #{numero} ({platos}) ya va en camino. ¡Buen provecho!';
 
+// Texto de la portada bajo "Costillas BBQ". Se cambia en Config (descripcion_producto).
+var DESCRIPCION_PRODUCTO = 'Costillas BBQ de 570 g aprox. + 120 g de papas a la francesa rizadas';
+
 // "Estado del pago" de un pedido que llegó con el cupo agotado. No cuenta para el cupo.
 var ESTADO_SOBREPEDIDO = 'Cancelado por Sobrepedidos';
 
@@ -93,7 +97,8 @@ var CLAVES_CONFIG = [
   ['fecha_apertura', ''], ['fecha_cierre', ''], ['fecha_entrega', ''], ['hora_entrega', ''],
   ['precio_plato', 30000], ['pedidos_abiertos', 'NO'], ['whatsapp_numero', ''],
   ['instagram_url', ''], ['facebook_url', ''], ['tiktok_url', ''],
-  ['mensaje_en_camino', MENSAJE_EN_CAMINO]
+  ['mensaje_en_camino', MENSAJE_EN_CAMINO],
+  ['descripcion_producto', DESCRIPCION_PRODUCTO]
 ];
 
 // Valores por defecto si una clave de "Config" falta o está vacía.
@@ -110,13 +115,15 @@ var CONFIG_DEFECTO = {
   whatsapp_numero: '',
   instagram_url: '',
   facebook_url: '',
-  tiktok_url: ''
+  tiktok_url: '',
+  descripcion_producto: DESCRIPCION_PRODUCTO
 };
 
 var LIMITES = {
   NOMBRE: { min: 3, max: 80 },
   DIRECCION: { min: 5, max: 150 },
-  CUERPO_MAX: 5000
+  CUERPO_MAX: 5000,
+  DESCRIPCION_PRODUCTO: 200
 };
 
 var MENSAJES = {
@@ -188,6 +195,7 @@ function construirEstado_() {
     cupos_restantes: ctx.restantes,
     max_por_pedido: ctx.config.max_por_pedido,
     precio_plato: ctx.config.precio_plato,
+    descripcion_producto: ctx.config.descripcion_producto,
     fecha_cierre: isoONulo_(ctx.config.fecha_cierre),
     fecha_entrega: textoFecha_(ctx.config.fecha_entrega),
     hora_entrega: ctx.config.hora_entrega,
@@ -668,7 +676,9 @@ function leerConfig_(libro) {
     whatsapp_numero: String(valor('whatsapp_numero')).replace(/\D/g, ''),
     instagram_url: urlSegura_(valor('instagram_url')),
     facebook_url: urlSegura_(valor('facebook_url')),
-    tiktok_url: urlSegura_(valor('tiktok_url'))
+    tiktok_url: urlSegura_(valor('tiktok_url')),
+    descripcion_producto: limpiarTexto_(valor('descripcion_producto')).substring(0, LIMITES.DESCRIPCION_PRODUCTO) ||
+      DESCRIPCION_PRODUCTO
   };
 }
 
