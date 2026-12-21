@@ -27,6 +27,9 @@ const conf = {
   error: false,
 }
 const registro = { pedidos: [], interesados: [] }
+// Gestión: clave de prueba y sesiones en memoria (imita a gestion_* del Apps Script).
+const CLAVE_GESTION = 'prueba'
+const gestion = { fallos: 0, bloqueadoHasta: 0, tokens: new Set() }
 let siguiente = 1
 
 const salsas = [
@@ -112,6 +115,29 @@ function registrarInteresado(d) {
   return { ok: true, mensaje: '¡Listo! Te avisaremos de la próxima jornada.' }
 }
 
+function manejarGestion(d) {
+  if (d.accion === 'gestion_verificar') return { ok: gestion.tokens.has(d.token) }
+  if (d.accion === 'gestion_salir') {
+    gestion.tokens.delete(d.token)
+    return { ok: true }
+  }
+  if (d.accion !== 'gestion_login') return { ok: false, codigo: 'DATOS_INVALIDOS', mensaje: 'Revisa los datos del formulario.' }
+  if (ahora() < gestion.bloqueadoHasta) {
+    return { ok: false, codigo: 'BLOQUEADO', mensaje: 'Demasiados intentos. Espera unos minutos e intenta de nuevo.' }
+  }
+  if (d.clave !== CLAVE_GESTION) {
+    if (++gestion.fallos >= 5) {
+      gestion.bloqueadoHasta = ahora() + 15 * 60 * 1000
+      gestion.fallos = 0
+    }
+    return { ok: false, codigo: 'CLAVE_INCORRECTA', mensaje: 'Clave incorrecta.' }
+  }
+  gestion.fallos = 0
+  const token = require('crypto').randomBytes(32).toString('hex')
+  gestion.tokens.add(token)
+  return { ok: true, token, expira_en: 7200 }
+}
+
 function json(res, obj) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -144,6 +170,7 @@ http
           return json(res, { ok: false, codigo: 'DATOS_INVALIDOS', mensaje: 'Revisa los datos del formulario.' })
         }
         if (d.sitio_web) return json(res, { ok: true, numero: 0 })
+        if (typeof d.accion === 'string' && d.accion.startsWith('gestion_')) return json(res, manejarGestion(d))
         const r = d.accion === 'interesado' ? registrarInteresado(d) : registrarPedido(d)
         console.log(d.accion === 'interesado' ? 'INTERESADO' : 'PEDIDO', r.ok ? 'OK' : r.codigo)
         json(res, r)
