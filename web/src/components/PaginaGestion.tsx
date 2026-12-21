@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { GESTION_DISPONIBLE, cerrarSesion, iniciarSesion, sesionVigente } from '../lib/gestion'
+import { formatoPesos } from '../lib/formato'
 import { copiarTexto } from '../lib/whatsapp'
 
 type Vista = 'comprobando' | 'ingreso' | 'dentro' | 'sin-red'
@@ -53,6 +54,100 @@ function TarjetaEnlace(props: { titulo: string; texto: string; enlace: string; a
         </button>
       </div>
     </section>
+  )
+}
+
+/** Solo dígitos, como número entero positivo (acepta "38.000" o "38000"). */
+function aEntero(v: string): number | null {
+  const n = parseInt(v.replace(/\D/g, ''), 10)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/**
+ * Cobro de un pedido: con el N.º y el valor arma la página /pago del cliente. Se abre con
+ * gestion=1 para que muestre el botón de compartir la imagen; el enlace del cliente no lo lleva.
+ */
+function CobroPedido() {
+  const [numero, setNumero] = useState('')
+  const [valor, setValor] = useState('')
+  const [error, setError] = useState('')
+  const [copiado, setCopiado] = useState<'si' | 'no' | null>(null)
+
+  const n = aEntero(numero)
+  const total = aEntero(valor)
+  const base = `/pago?vista=pagina&total=${total}&n=${n}`
+
+  const validar = (): boolean => {
+    if (!n || n > 99999) setError('Escribe el N.º del pedido (hasta 5 dígitos).')
+    else if (!total || total > 10_000_000) setError('Escribe el valor a pagar en pesos.')
+    else {
+      setError('')
+      return true
+    }
+    return false
+  }
+
+  const generar = (e: FormEvent) => {
+    e.preventDefault()
+    if (validar()) window.location.assign(`${base}&gestion=1`)
+  }
+
+  const copiar = async () => {
+    if (!validar()) return
+    setCopiado((await copiarTexto(`${window.location.origin}${base}`)) ? 'si' : 'no')
+    window.setTimeout(() => setCopiado(null), 2500)
+  }
+
+  const claseCampo =
+    'mt-1 block min-h-12 w-full rounded-xl border-2 border-apoyo-3 bg-white px-4 text-base text-fondo focus:border-impacto focus:outline-none'
+
+  return (
+    <form onSubmit={generar} noValidate className={claseTarjeta} aria-label="Cobro de un pedido">
+      <h2 className="font-titulo text-3xl tracking-wide">Cobro de un pedido</h2>
+      <p className="text-sm text-apoyo-2">Genera la página de pago con el QR para mandarla al cliente.</p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="cobro-numero" className="block font-semibold">
+            N.º de pedido
+          </label>
+          <input
+            id="cobro-numero"
+            inputMode="numeric"
+            autoComplete="off"
+            value={numero}
+            onChange={(e) => { setNumero(e.target.value); setError('') }}
+            className={claseCampo}
+          />
+        </div>
+        <div>
+          <label htmlFor="cobro-valor" className="block font-semibold">
+            Valor (COP)
+          </label>
+          <input
+            id="cobro-valor"
+            inputMode="numeric"
+            autoComplete="off"
+            value={valor}
+            onChange={(e) => { setValor(e.target.value); setError('') }}
+            className={claseCampo}
+          />
+        </div>
+      </div>
+      {total && <p className="mt-2 text-sm font-semibold">Total: {formatoPesos(total)}</p>}
+      {error && (
+        <p className="mt-2 text-sm font-semibold text-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button type="submit" className={`${claseBoton} bg-fondo text-claro hover:bg-fondo/90`}>
+          Generar página de pago
+        </button>
+        <button type="button" onClick={copiar} className={claseBoton}>
+          {copiado === 'si' ? '¡Enlace copiado!' : copiado === 'no' ? 'No se pudo copiar' : 'Copiar enlace del cliente'}
+        </button>
+      </div>
+    </form>
   )
 }
 
@@ -183,6 +278,7 @@ export function PaginaGestion() {
             abrir="Abrir QR de pago"
             href="/pago"
           />
+          <CobroPedido />
           <button type="button" onClick={salir} className="min-h-11 text-sm font-semibold text-arena underline underline-offset-4">
             Cerrar sesión
           </button>

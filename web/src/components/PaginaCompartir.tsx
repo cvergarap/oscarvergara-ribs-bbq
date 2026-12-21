@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { obtenerEstado } from '../lib/fuenteDatos'
-import { cssFuentesIncrustadas } from '../lib/fuentesImagen'
+import { compartirImagen, useImagenCompartible } from '../lib/compartirImagen'
 
 /** Enlace que lleva el QR: la landing del mismo dominio, marcada para distinguir estas visitas. */
 const ENLACE = `${window.location.origin}/?ref=qr`
@@ -16,9 +16,6 @@ export function PaginaCompartir() {
   const [listo, setListo] = useState(false)
   const [imagenCopiada, setImagenCopiada] = useState(false)
   const afiche = useRef<HTMLElement>(null)
-  // Imagen del afiche, generada de antemano: navigator.share exige que se llame justo al tocar
-  // el botón, sin esperas intermedias.
-  const archivo = useRef<File | null>(null)
 
   useEffect(() => {
     document.title = 'Comparte RIBS BBQ'
@@ -51,58 +48,14 @@ export function PaginaCompartir() {
     }
   }, [])
 
-  // Genera el PNG del afiche cuando ya cargaron el QR y las salsas (la letra y las imágenes
-  // deben estar listas para que la imagen salga igual que en pantalla).
-  useEffect(() => {
-    if (!qr || !listo || !afiche.current) return
-    let vigente = true
-    const nodo = afiche.current
-    Promise.all([
-      import('html-to-image'),
-      cssFuentesIncrustadas(),
-      document.fonts.load('1em "Bebas Neue"').then(() => document.fonts.ready),
-    ])
-      .then(([m, fuentes]) =>
-        m.toBlob(nodo, {
-          pixelRatio: 2,
-          backgroundColor: '#2f1c15',
-          style: { borderRadius: '0' },
-          ...(fuentes ? { fontEmbedCSS: fuentes } : {}),
-        }),
-      )
-      .then((blob) => {
-        if (vigente && blob) archivo.current = new File([blob], 'ribs-bbq.png', { type: 'image/png' })
-      })
-      .catch(() => undefined)
-    return () => {
-      vigente = false
-    }
-  }, [qr, listo, salsas])
+  const archivo = useImagenCompartible(afiche, Boolean(qr) && listo, salsas.join('|'), 'ribs-bbq.png')
 
-  /**
-   * Celular (pantalla táctil): abre el menú nativo de compartir con la imagen.
-   * Computador: copia la imagen al portapapeles para pegarla donde se quiera (el panel de
-   * compartir de Windows no copia la imagen). Si el dispositivo no puede, no hace nada.
-   */
-  const compartir = () => {
-    const f = archivo.current
-    if (!f) return
-    const tactil = window.matchMedia('(pointer: coarse)').matches
-    const puedeCompartir = typeof navigator.canShare === 'function' && navigator.canShare({ files: [f] })
-    if (tactil && puedeCompartir) {
-      navigator
-        .share({ files: [f], text: `Costillas BBQ a domicilio. ¡Pide aquí! ${ENLACE}` })
-        .catch(() => undefined) // el usuario canceló
-      return
+  const compartir = async () => {
+    const r = await compartirImagen(archivo.current, `Costillas BBQ a domicilio. ¡Pide aquí! ${ENLACE}`)
+    if (r === 'copiada') {
+      setImagenCopiada(true)
+      window.setTimeout(() => setImagenCopiada(false), 2500)
     }
-    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return
-    navigator.clipboard
-      .write([new ClipboardItem({ 'image/png': f })])
-      .then(() => {
-        setImagenCopiada(true)
-        window.setTimeout(() => setImagenCopiada(false), 2500)
-      })
-      .catch(() => undefined)
   }
 
   const copiar = async () => {
