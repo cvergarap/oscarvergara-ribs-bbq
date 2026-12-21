@@ -3,10 +3,11 @@
  *
  * Copyright (c) 2026 Oscar Vergara. Todos los derechos reservados. Ver LICENSE.
  *
- * Versión: 1.7.0 (2026-12-16). Al publicar, escribir la misma versión en la descripción
+ * Versión: 1.8.0 (2026-12-21). Al publicar, escribir la misma versión en la descripción
  * de "Nueva versión" y subir VERSION abajo. La web la puede ver en el GET (campo version).
  *
  * Historial:
+ *   1.8.0  2026-12-21  Gestión: gestion_login/verificar/salir con clave en propiedades del script (CLAVE_GESTION) y token de 2 h.
  *   1.7.0  2026-12-16  Bebidas: pestaña Bebidas, columna Bebidas en Pedidos (máx. una por plato) y campo bebidas en el GET.
  *   1.6.0  2026-12-15  Config qr_tipo (Fijo/Dinámico) y qr_url para el QR de pago Bre-B (campos qr_tipo y qr_url en el GET).
  *   1.5.0  2026-12-15  Config descripcion_producto: texto de la portada editable desde la hoja (campo descripcion_producto en el GET).
@@ -35,7 +36,7 @@
 // ---------------------------------------------------------------------------
 
 // Versión del script (ver historial arriba). Se devuelve en el GET para saber qué hay publicado.
-var VERSION = '1.7.0';
+var VERSION = '1.8.0';
 
 var ZONA_HORARIA = 'America/Bogota';
 
@@ -170,6 +171,17 @@ function doPost(e) {
     return responder_({ ok: true, numero: 0 });
   }
 
+  // Gestión (clave y sesión): no toca la hoja de pedidos, así que va antes del candado y no
+  // compite con los pedidos.
+  if (typeof datos.accion === 'string' && datos.accion.indexOf('gestion_') === 0) {
+    try {
+      return responder_(manejarGestion_(datos));
+    } catch (err) {
+      console.error('gestion: ' + err);
+      return responder_(error_('ERROR', MENSAJES.ERROR));
+    }
+  }
+
   var esInteresado = datos.accion === 'interesado';
 
   var lock = LockService.getScriptLock();
@@ -185,6 +197,77 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Gestión: ingreso con clave y sesión temporal
+// ---------------------------------------------------------------------------
+
+// La clave NO está en el código: se crea en Configuración del proyecto > Propiedades del
+// script con el nombre CLAVE_GESTION. Sin ella, nadie puede entrar.
+var GESTION = {
+  PROPIEDAD_CLAVE: 'CLAVE_GESTION',
+  MAX_FALLOS: 5,
+  BLOQUEO_SEG: 900,   // 15 minutos
+  SESION_SEG: 7200,   // 2 horas (CacheService admite hasta 6 h)
+  CLAVE_MAX: 200
+};
+
+function manejarGestion_(d) {
+  var cache = CacheService.getScriptCache();
+  if (d.accion === 'gestion_login') return gestionLogin_(d, cache);
+  if (d.accion === 'gestion_verificar') return { ok: tokenGestionValido_(d.token, cache) };
+  if (d.accion === 'gestion_salir') {
+    if (esFormatoToken_(d.token)) cache.remove('gestion_s_' + d.token);
+    return { ok: true };
+  }
+  return error_('DATOS_INVALIDOS', MENSAJES.DATOS_INVALIDOS);
+}
+
+function gestionLogin_(d, cache) {
+  var clave = PropertiesService.getScriptProperties().getProperty(GESTION.PROPIEDAD_CLAVE);
+  if (!clave) {
+    return error_('NO_CONFIGURADA', 'La gestión aún no tiene clave. Créala en las propiedades del script.');
+  }
+  if (cache.get('gestion_bloqueo')) {
+    return error_('BLOQUEADO', 'Demasiados intentos. Espera unos minutos e intenta de nuevo.');
+  }
+  var intento = typeof d.clave === 'string' ? d.clave.slice(0, GESTION.CLAVE_MAX) : '';
+  if (!igualesSeguro_(intento, clave)) {
+    var fallos = (parseInt(cache.get('gestion_fallos'), 10) || 0) + 1;
+    if (fallos >= GESTION.MAX_FALLOS) {
+      cache.put('gestion_bloqueo', '1', GESTION.BLOQUEO_SEG);
+      cache.remove('gestion_fallos');
+    } else {
+      cache.put('gestion_fallos', String(fallos), GESTION.BLOQUEO_SEG);
+    }
+    return error_('CLAVE_INCORRECTA', 'Clave incorrecta.');
+  }
+  cache.remove('gestion_fallos');
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  cache.put('gestion_s_' + token, '1', GESTION.SESION_SEG);
+  return { ok: true, token: token, expira_en: GESTION.SESION_SEG };
+}
+
+function esFormatoToken_(t) {
+  return typeof t === 'string' && /^[0-9a-f]{64}$/.test(t);
+}
+
+/** true si el token existe y no venció. Toda acción de gestión que edite datos debe exigirlo. */
+function tokenGestionValido_(token, cache) {
+  return esFormatoToken_(token) && (cache || CacheService.getScriptCache()).get('gestion_s_' + token) === '1';
+}
+
+/** Comparación en tiempo constante (no se corta en la primera diferencia). */
+function igualesSeguro_(a, b) {
+  var x = String(a);
+  var y = String(b);
+  var dif = x.length ^ y.length;
+  var n = Math.max(x.length, y.length);
+  for (var i = 0; i < n; i++) {
+    dif |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  }
+  return dif === 0;
 }
 
 // ---------------------------------------------------------------------------

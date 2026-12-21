@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { obtenerEstado } from '../lib/fuenteDatos'
+import { cssFuentesIncrustadas } from '../lib/fuentesImagen'
 
 /** Enlace que lleva el QR: la landing del mismo dominio, marcada para distinguir estas visitas. */
 const ENLACE = `${window.location.origin}/?ref=qr`
@@ -56,8 +57,19 @@ export function PaginaCompartir() {
     if (!qr || !listo || !afiche.current) return
     let vigente = true
     const nodo = afiche.current
-    Promise.all([import('html-to-image'), document.fonts.ready])
-      .then(([m]) => m.toBlob(nodo, { pixelRatio: 2, backgroundColor: '#2f1c15', style: { borderRadius: '0' } }))
+    Promise.all([
+      import('html-to-image'),
+      cssFuentesIncrustadas(),
+      document.fonts.load('1em "Bebas Neue"').then(() => document.fonts.ready),
+    ])
+      .then(([m, fuentes]) =>
+        m.toBlob(nodo, {
+          pixelRatio: 2,
+          backgroundColor: '#2f1c15',
+          style: { borderRadius: '0' },
+          ...(fuentes ? { fontEmbedCSS: fuentes } : {}),
+        }),
+      )
       .then((blob) => {
         if (vigente && blob) archivo.current = new File([blob], 'ribs-bbq.png', { type: 'image/png' })
       })

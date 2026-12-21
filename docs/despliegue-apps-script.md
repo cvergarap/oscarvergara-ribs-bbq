@@ -131,6 +131,18 @@ borran de la hoja antes de abrir la jornada (tarea 6.3).
   "Cualquier usuario" es al script, no a la hoja.
 - La URL `/exec` es pública por naturaleza; toda validación vive en el script.
 
+## Clave de la página /gestion (script 1.8.0)
+La clave **no está en el código ni en la hoja**: vive en las propiedades del script.
+1. En el editor de Apps Script: **Configuración del proyecto** (engranaje) → **Propiedades
+   del script** → **Agregar propiedad**.
+2. Nombre `CLAVE_GESTION`, valor la clave elegida (larga, que no uses en otro sitio). Guardar.
+3. Hacerlo por separado en el script DEV y en el de PROD, con claves distintas.
+Sin esa propiedad nadie puede entrar. Para cambiar la clave, editar el valor; las sesiones
+abiertas siguen valiendo hasta vencer (2 horas).
+- Tras 5 claves incorrectas seguidas el ingreso se bloquea 15 minutos (los pedidos no se afectan).
+- No escribir la clave en el chat, en `web/.env` ni en el repositorio.
+- Probar en local sin Google: `npm run simulado` acepta la clave `prueba`.
+
 ## QR de pago Bre-B y página /pago
 - La confirmación del pedido muestra el QR. El enlace `https://oscarvergara-ribs-bbq.pages.dev/pago`
   abre el PDF del banco con todos los datos (`web/public/qr-breb.pdf`). La página solo con el QR,
