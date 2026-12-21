@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { compartirImagen, useImagenCompartible } from '../lib/compartirImagen'
 import { formatoPesos } from '../lib/formato'
 import { obtenerEstado } from '../lib/fuenteDatos'
 import type { Estado } from '../lib/tipos'
@@ -21,6 +22,12 @@ export function PaginaPago() {
   const [estado, setEstado] = useState<Estado | null>(null)
   const [fallo, setFallo] = useState(false)
   const [sinQr, setSinQr] = useState(false)
+  const [qrListo, setQrListo] = useState(false)
+  const [imagenCopiada, setImagenCopiada] = useState(false)
+  // ?gestion=1 lo agrega /gestion: solo muestra el botón de compartir la imagen. No es un
+  // secreto: la imagen solo contiene lo que ya ve el cliente.
+  const desdeGestion = params.get('gestion') === '1'
+  const captura = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     document.title = 'Pago | RIBS BBQ'
@@ -43,12 +50,33 @@ export function PaginaPago() {
     cargar()
   }, [cargar])
 
+  const archivo = useImagenCompartible(
+    captura,
+    desdeGestion && Boolean(estado) && qrListo && !fallo && !sinQr,
+    `${total}-${numero}`,
+    numero ? `pedido-${numero}.png` : 'pago-ribs-bbq.png',
+  )
+
+  const compartir = async () => {
+    const enlace = `${window.location.origin}/pago?vista=pagina${total ? `&total=${total}` : ''}${numero ? `&n=${numero}` : ''}`
+    const r = await compartirImagen(
+      archivo.current,
+      `${numero ? `Pedido #${numero}` : 'Tu pedido'}${total ? ` · ${formatoPesos(total)}` : ''}. Paga con Bre-B: ${enlace}`,
+    )
+    if (r === 'copiada') {
+      setImagenCopiada(true)
+      window.setTimeout(() => setImagenCopiada(false), 2500)
+    }
+  }
+
   const mensaje = `Hola RIBS BBQ, ya pagué${numero ? ` el pedido #${numero}` : ''}${
     total ? ` (${formatoPesos(total)})` : ''
   }. Te envío el comprobante.`
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center px-4 py-8 text-center">
+      {/* Lo que se captura al compartir la imagen: logo y tarjeta de pago. */}
+      <div ref={captura} className="flex w-full flex-col items-center bg-fondo p-3">
       <img src="/logo-ribs-bbq-recorte.jpg" alt="RIBS BBQ" className="h-16 w-auto" width={309} height={240} />
       <div className="mt-6 w-full rounded-3xl bg-arena p-6 text-fondo shadow-2xl">
         <h1 className="font-titulo text-4xl tracking-wide">Paga con Bre-B</h1>
@@ -78,6 +106,7 @@ export function PaginaPago() {
                   datos={{ total, numero }}
                   className="w-full"
                   onSinQr={() => setSinQr(true)}
+                  onCargado={() => setQrListo(true)}
                 />
               ) : (
                 <div className="esq w-full" style={{ aspectRatio: '1' }} aria-hidden="true" />
@@ -89,6 +118,7 @@ export function PaginaPago() {
 
         {estado?.whatsappNumero && (
           <a
+            data-sin-captura
             href={enlacesWhatsApp(estado.whatsappNumero, mensaje).universal}
             className="mt-5 flex min-h-14 w-full items-center justify-center rounded-full bg-whatsapp px-6 text-lg font-bold text-fondo transition hover:brightness-105"
           >
@@ -96,6 +126,22 @@ export function PaginaPago() {
           </a>
         )}
       </div>
+      </div>
+
+      {desdeGestion && (
+        <div className="mt-4 flex w-full flex-col gap-3">
+          <button
+            type="button"
+            onClick={compartir}
+            className="min-h-12 rounded-full bg-impacto px-6 font-bold text-fondo transition hover:brightness-110"
+          >
+            {imagenCopiada ? '¡Imagen copiada!' : 'Compartir imagen'}
+          </button>
+          <a href="/gestion" className="text-sm text-apoyo-3 underline underline-offset-4 hover:text-claro">
+            Volver a gestión
+          </a>
+        </div>
+      )}
     </main>
   )
 }

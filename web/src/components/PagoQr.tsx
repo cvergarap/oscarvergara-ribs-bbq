@@ -20,12 +20,15 @@ export function ImagenQr({
   datos,
   className = '',
   onSinQr,
+  onCargado,
 }: {
   estado: Pick<Estado, 'qrTipo' | 'qrUrl'>
   datos: Datos
   className?: string
   /** Se avisa cuando no hay QR que mostrar (para ocultar el bloque). */
   onSinQr?: () => void
+  /** Se avisa cuando la imagen del QR ya se dibujó. */
+  onCargado?: () => void
 }) {
   const { qrTipo, qrUrl } = estado
   const dinamico = qrTipo === 'dinamico'
@@ -60,6 +63,7 @@ export function ImagenQr({
       width={260}
       height={260}
       onError={onSinQr}
+      onLoad={onCargado}
     />
   )
 }
